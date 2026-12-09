@@ -219,7 +219,7 @@ def extract_mri_signals(img_rgb_224, heatmap_224, probs, pred_idx, class_names):
     elif top1_prob >= 0.70 and margin >= 0.40:
         confidence_tier = "Moderate"
     else:
-        confidence_tier = "Borderline/Low"
+        confidence_tier = "Low / Borderline"
 
     pred_label = class_names[pred_idx]
     is_tumor = "tumor" in pred_label.lower()
@@ -243,11 +243,15 @@ def extract_mri_signals(img_rgb_224, heatmap_224, probs, pred_idx, class_names):
         "top2_pct": top2_prob * 100.0,
         "margin_pct": margin * 100.0,
         "confidence_tier": confidence_tier,
+        "class_probs": [
+            (cls_name, float(prob) * 100.0)
+            for cls_name, prob in zip(class_names, probs)
+        ],
     }
 
 
 def build_explanation_report(signals, source_name):
-    """Build structured verdict, evidence bullets, clinical note, and downloadable text."""
+    """Build a doctor-friendly clinical summary, technical appendix, and .txt export."""
     is_tumor = signals["is_tumor"]
     quadrant = signals["quadrant"]
     area_pct = signals["high_attn_pct"]
@@ -258,6 +262,7 @@ def build_explanation_report(signals, source_name):
     bg_std = signals["bg_std"]
     delta = signals["contrast_delta"]
     edge_pct = signals["hotspot_edge_density"]
+    bg_edge_pct = signals["bg_edge_density"]
     asym_score = signals["asymmetry_score"]
     asym_level = signals["asymmetry_level"]
     top1_pct = signals["top1_pct"]
@@ -265,149 +270,226 @@ def build_explanation_report(signals, source_name):
     margin_pct = signals["margin_pct"]
     conf_tier = signals["confidence_tier"]
 
-    contrast_dir = "brighter" if delta >= 0 else "darker"
-    abs_delta = abs(delta)
+    quadrant_phrase = (
+        "central area of the scan"
+        if quadrant == "central"
+        else f"{quadrant} area of the scan"
+    )
 
+    # 1. Screening Result
     if is_tumor:
-        verdict_title = "Tumor Detected"
-        verdict_summary = (
-            f"The model flagged this scan as **{signals['pred_label']}** ({conf_tier} confidence, {top1_pct:.2f}%), "
-            f"driven by a **{focus_pattern}** in the **{quadrant}** region ({area_pct:.1f}% high-attention area). "
-            f"Inside that hotspot, grayscale intensity differs from the surrounding scan ({hs_mean:.1f} vs. {bg_mean:.1f}; "
-            f"{abs_delta:.1f} {contrast_dir}) with {edge_pct:.2f}% structural edge density and {asym_level.lower()} "
-            f"left–right hemispheric asymmetry ({asym_score:.3f})."
+        screening_status = "Suspicious Region Flagged — Possible Brain Tumor"
+    else:
+        screening_status = "No Suspicious Mass Detected — Appears Normal"
+
+    # 2. Where the System Looked (plain clinical phrasing)
+    if is_tumor:
+        if area_pct < 15.0:
+            where_looked = (
+                f"A focused region in the {quadrant_phrase} drew strong attention, "
+                "pointing to a localized area of concern."
+            )
+        elif area_pct <= 35.0:
+            where_looked = (
+                f"A moderately sized region in the {quadrant_phrase} drew concentrated attention."
+            )
+        else:
+            where_looked = (
+                f"A broader region centered near the {quadrant_phrase} drew widespread attention "
+                "across adjacent tissue."
+            )
+    else:
+        if area_pct >= 25.0:
+            where_looked = (
+                "No single focal area stood out; attention was spread evenly across normal brain tissue."
+            )
+        else:
+            where_looked = (
+                f"No suspicious focal mass stood out; only mild, non-specific attention appeared "
+                f"near the {quadrant_phrase}, consistent with normal brain structures."
+            )
+
+    # 3. Visual Observations (plain clinical phrasing)
+    if abs(delta) >= 20.0:
+        tone = "brighter" if delta > 0 else "darker"
+        border_note = ", with distinct structural borders" if edge_pct >= 4.0 else ""
+        contrast_obs = (
+            f"The highlighted area appears noticeably {tone} than surrounding brain tissue{border_note}."
+        )
+    elif edge_pct >= 4.0 and is_tumor:
+        contrast_obs = (
+            "The highlighted area shows distinct internal tissue boundaries compared with adjacent regions."
+        )
+    elif abs(delta) >= 8.0:
+        if is_tumor:
+            contrast_obs = (
+                "The highlighted region shows mild contrast variation compared with surrounding tissue."
+            )
+        else:
+            contrast_obs = (
+                "The highlighted region shows mild brightness variation without sharp mass-like margins."
+            )
+    else:
+        contrast_obs = (
+            "Tissue brightness and texture across the highlighted area appear uniform and consistent "
+            "with surrounding brain tissue."
+        )
+
+    if asym_level == "Elevated":
+        symmetry_obs = "Noticeable difference in appearance compared to the opposite hemisphere."
+    elif asym_level == "Moderate":
+        symmetry_obs = (
+            "Mild structural difference between the left and right sides of the scan, which may "
+            "reflect scan slice angle or subtle regional variation."
         )
     else:
-        verdict_title = "No Tumor / Healthy"
-        if area_pct >= 15.0:
-            attn_phrase = f"non-focal **{focus_pattern}** spanning {area_pct:.1f}% of the scan (peaking near the {quadrant} region)"
-        else:
-            attn_phrase = f"low-impact **{focus_pattern}** ({area_pct:.1f}% area near the {quadrant} region) without pathological mass characteristics"
-        asym_phrase = (
-            "low left–right hemispheric asymmetry"
-            if asym_level == "Low"
-            else f"{asym_level.lower()} hemispheric asymmetry ({asym_score:.3f}) attributed to slice orientation/anatomy rather than a focal lesion"
-        )
-        verdict_summary = (
-            f"The model classified this scan as **{signals['pred_label']}** ({conf_tier} confidence, {top1_pct:.2f}%), "
-            f"reflecting {attn_phrase} and {asym_phrase}. "
-            f"The attended region shows no suspicious focal mass-like contrast ({hs_mean:.1f} vs. {bg_mean:.1f} background intensity; "
-            f"{edge_pct:.2f}% hotspot edge density)."
-        )
+        symmetry_obs = "Left and right sides of the scan appear well-balanced."
 
-    evidence_bullets = [
-        (
-            "Attention Location & Area %",
-            f"**{quadrant.title()}** region | **{area_pct:.1f}%** high-attention area (`heatmap >= 0.6`) — *{focus_pattern}*",
-            "Tighter hotspots (<15%) indicate focal lesion localization, whereas broader patterns (>35%) indicate global tissue context.",
-        ),
-        (
-            "Hotspot Intensity Contrast",
-            f"Hotspot **{hs_mean:.1f} ± {hs_std:.1f}** vs. Background **{bg_mean:.1f} ± {bg_std:.1f}** (Δ {delta:+.1f} on 0–255 scale) | Hotspot Canny edge density: **{edge_pct:.2f}%** (bg: {signals['bg_edge_density']:.2f}%)",
-            "Strong intensity separation and elevated edge density inside the hotspot point to distinct tissue boundaries or mass margins.",
-        ),
-        (
-            "Hemispheric Asymmetry",
-            f"Normalized L–R difference: **{asym_score:.3f}** (**{asym_level}**)",
-            "Measures structural mismatch between left and right brain halves; focal tumors typically elevate lateral asymmetry.",
-        ),
-        (
-            "Model Confidence Margin",
-            f"Predicted **{top1_pct:.2f}%** vs. Runner-up **{top2_pct:.2f}%** (Margin: **{margin_pct:.2f} pp** — **{conf_tier}**)",
-            "A wide margin reflects decisive separation in MobileNetV2's learned feature space; narrow margins warrant closer review.",
-        ),
-    ]
-
+    # 4. Suggested Next Step
     if is_tumor and conf_tier == "High":
-        clinical_note = (
-            "**High-Confidence Tumor Flag:** Prioritize prompt review by a qualified radiologist and correlate "
-            "with multi-planar and contrast-enhanced MRI sequences to confirm lesion extent."
+        next_step = (
+            "Recommend priority review by a qualified radiologist, along with correlation to "
+            "multi-planar and contrast-enhanced MRI sequences."
         )
     elif is_tumor and conf_tier == "Moderate":
-        clinical_note = (
-            "**Moderate-Confidence Tumor Flag:** Recommend timely radiologist evaluation and inspection of "
-            "adjacent MRI slices to verify the highlighted region."
+        next_step = (
+            "Recommend timely review by a qualified radiologist and inspection of adjacent MRI "
+            "slices to confirm the flagged region."
         )
     elif is_tumor:
-        clinical_note = (
-            "**Borderline Tumor Flag:** The probability margin is narrow; obtain secondary radiologist "
-            "verification and consider repeat or higher-resolution imaging before clinical conclusions."
+        next_step = (
+            "Borderline result — manual review by a qualified radiologist is strongly advised, and "
+            "repeat or higher-resolution imaging may be helpful."
         )
     elif conf_tier == "High":
-        clinical_note = (
-            "**High-Confidence Healthy Assessment:** No focal mass-like signature was detected by the model; "
-            "interpret alongside patient history and routine clinical evaluation."
+        next_step = (
+            "Routine clinical correlation recommended alongside patient history and physical findings."
         )
     else:
-        clinical_note = (
-            "**Moderate / Borderline Healthy Assessment:** Although the scan leans healthy, the confidence "
-            "margin is not maximal; recommend secondary radiologist review of neighboring slices if symptoms persist."
+        next_step = (
+            "Scan appears normal, though certainty is not maximal — manual review of adjacent MRI "
+            "slices is advised if clinical symptoms persist."
         )
 
     disclaimer = (
-        "Medical Disclaimer: This tool is an academic machine learning prototype built for educational "
-        "decision-support research. It is NOT a certified medical device and must not be used as a "
-        "substitute for clinical diagnosis by a qualified radiologist or physician."
+        "Medical Disclaimer: This tool is an academic decision-support prototype and is NOT a "
+        "certified medical device. All findings must be confirmed by a qualified radiologist or physician."
     )
 
-    plain_lines = [
-        "BRAIN TUMOR MRI — AUTOMATED TEXT EXPLANATION REPORT",
-        "=" * 54,
-        f"Scan File: {source_name}",
-        f"Predicted Class: {signals['pred_label']} ({verdict_title})",
-        f"Confidence Tier: {conf_tier} ({top1_pct:.2f}%, margin {margin_pct:.2f} pp)",
-        "",
-        "1. VERDICT SUMMARY",
-        "-" * 18,
-        verdict_summary.replace("**", "").replace("`", ""),
-        "",
-        "2. KEY EVIDENCE METRICS",
-        "-" * 23,
+    technical_items = [
+        (
+            "Grad-CAM Attention Region",
+            f"Peak in {quadrant} quadrant | {area_pct:.1f}% high-attention area (heatmap >= 0.6) — {focus_pattern}",
+        ),
+        (
+            "Hotspot vs. Background Contrast",
+            f"Hotspot mean {hs_mean:.1f} ± {hs_std:.1f} vs. Background {bg_mean:.1f} ± {bg_std:.1f} (Δ {delta:+.1f}, 0–255 grayscale)",
+        ),
+        (
+            "Canny Edge Density",
+            f"Hotspot {edge_pct:.2f}% vs. Background {bg_edge_pct:.2f}%",
+        ),
+        (
+            "Hemispheric Asymmetry Score",
+            f"{asym_score:.3f} normalized L–R difference ({asym_level})",
+        ),
+        (
+            "Class Probabilities & Margin",
+            ", ".join(f"{cls}: {pct:.2f}%" for cls, pct in signals["class_probs"])
+            + f" (Margin: {margin_pct:.2f} pp; Confidence tier: {conf_tier})",
+        ),
     ]
-    for title, metric_str, interp in evidence_bullets:
-        clean_metric = metric_str.replace("**", "").replace("*", "").replace("`", "")
-        plain_lines.append(f"- {title}: {clean_metric}")
-        plain_lines.append(f"  Interpretation: {interp}")
-    plain_lines.extend([
+
+    plain_lines = [
+        "BRAIN TUMOR MRI — CLINICAL SCREENING REPORT",
+        "=" * 46,
+        f"Scan File: {source_name}",
         "",
-        "3. CLINICAL DECISION-SUPPORT NOTE",
-        "-" * 33,
-        clinical_note.replace("**", ""),
+        "CLINICAL SUMMARY",
+        "-" * 16,
+        f"Screening Result: {screening_status}",
+        f"Confidence Level: {conf_tier}",
+        "",
+        "Where the System Looked:",
+        f"  {where_looked}",
+        "",
+        "Visual Observations:",
+        f"  - Tissue Appearance: {contrast_obs}",
+        f"  - Brain Symmetry: {symmetry_obs}",
+        "",
+        "Suggested Next Step:",
+        f"  {next_step}",
         "",
         disclaimer,
         "",
-    ])
+        "TECHNICAL APPENDIX (FOR TECHNICAL REVIEW)",
+        "-" * 42,
+    ]
+    for label, value in technical_items:
+        plain_lines.append(f"- {label}: {value}")
+    plain_lines.append("")
 
     return {
-        "verdict_title": verdict_title,
-        "verdict_summary": verdict_summary,
-        "evidence_bullets": evidence_bullets,
-        "clinical_note": clinical_note,
+        "screening_status": screening_status,
+        "confidence_tier": conf_tier,
+        "where_looked": where_looked,
+        "contrast_obs": contrast_obs,
+        "symmetry_obs": symmetry_obs,
+        "next_step": next_step,
+        "disclaimer": disclaimer,
+        "technical_items": technical_items,
         "plain_text_report": "\n".join(plain_lines),
     }
 
 
 def render_explanation_report(report, signals):
-    """Render the structured human-readable MRI explanation report panel."""
-    st.subheader("3. Evidence-Based Text Explanation Report")
+    """Render the doctor-friendly clinical summary and collapsible technical details."""
+    st.subheader("3. Clinical Screening Summary")
     with st.container(border=True):
+        # Block 1: Screening Result
+        st.markdown("**Screening Result**")
         if signals["is_tumor"]:
-            st.error(f"**Verdict — {report['verdict_title']}:** {report['verdict_summary']}")
+            st.error(
+                f"**{report['screening_status']}**  \n"
+                f"Confidence Level: **{report['confidence_tier']}**"
+            )
         else:
-            st.success(f"**Verdict — {report['verdict_title']}:** {report['verdict_summary']}")
+            st.success(
+                f"**{report['screening_status']}**  \n"
+                f"Confidence Level: **{report['confidence_tier']}**"
+            )
 
-        st.markdown("**Key Evidence**")
-        for title, metric_str, interp in report["evidence_bullets"]:
-            st.markdown(f"- **{title}:** {metric_str}  \n  _{interp}_")
+        # Block 2: Where the System Looked
+        st.markdown("**Where the System Looked**")
+        st.write(report["where_looked"])
 
-        st.info(f"**Clinical Decision-Support Note:** {report['clinical_note']}")
+        # Block 3: Visual Observations
+        st.markdown("**Visual Observations**")
+        st.markdown(
+            f"- **Tissue Appearance:** {report['contrast_obs']}\n"
+            f"- **Brain Symmetry:** {report['symmetry_obs']}"
+        )
+
+        # Block 4: Suggested Next Step
+        st.markdown("**Suggested Next Step**")
+        st.info(report["next_step"])
+        st.caption(report["disclaimer"])
 
         st.download_button(
-            label="Download Full Text Report (.txt)",
+            label="Download Report (.txt)",
             data=report["plain_text_report"],
             file_name="mri_analysis_report.txt",
             mime="text/plain",
         )
+
+    with st.expander("Technical AI Details (For Technical Review)", expanded=False):
+        for label, value in report["technical_items"]:
+            st.markdown(f"- **{label}:** {value}")
+        prob_df = pd.DataFrame({
+            "Class": [cls for cls, _ in signals["class_probs"]],
+            "Probability (%)": [round(pct, 2) for _, pct in signals["class_probs"]],
+        }).set_index("Class")
+        st.bar_chart(prob_df)
 
 
 def render_sidebar():
@@ -483,7 +565,7 @@ def main():
         type=["jpg", "jpeg", "png", "tif", "tiff"],
     )
 
-    alpha = st.slider("Grad-CAM Overlay Opacity", min_value=0.15, max_value=0.75, value=0.42, step=0.05)
+    alpha = st.slider("Highlight Overlay Opacity", min_value=0.15, max_value=0.75, value=0.42, step=0.05)
 
     active_image = None
     source_name = None
@@ -507,7 +589,7 @@ def main():
         dtype=np.uint8,
     )
 
-    with st.spinner("Running MobileNetV2 inference and Grad-CAM attribution..."):
+    with st.spinner("Analyzing MRI scan and preparing clinical summary..."):
         probs, pred_idx, gradcam_overlay, heatmap_224 = compute_gradcam_and_predict(
             model, resized_224, alpha=alpha
         )
@@ -515,34 +597,20 @@ def main():
     signals = extract_mri_signals(resized_224, heatmap_224, probs, pred_idx, class_names)
     report = build_explanation_report(signals, source_name)
 
-    pred_label = class_names[pred_idx]
-    confidence_pct = float(probs[pred_idx]) * 100.0
-
     st.divider()
-    st.subheader(f"2. Analysis Results — `{source_name}`")
-
-    m1, m2 = st.columns(2)
-    m1.metric("Predicted Class", pred_label)
-    m2.metric("Model Confidence", f"{confidence_pct:.2f}%")
+    st.subheader(f"2. Scan Visuals — `{source_name}`")
 
     img_col1, img_col2 = st.columns(2)
     with img_col1:
-        st.image(resized_224, caption="Original MRI Scan (224 × 224 RGB)", use_container_width=True)
+        st.image(resized_224, caption="Original MRI Scan", use_container_width=True)
     with img_col2:
         st.image(
             gradcam_overlay,
-            caption=f"Grad-CAM Activation Overlay ({pred_label})",
+            caption="Highlighted Regions of Attention",
             use_container_width=True,
         )
 
     render_explanation_report(report, signals)
-
-    st.subheader("4. Class Probability Breakdown")
-    prob_df = pd.DataFrame({
-        "Class": class_names,
-        "Probability (%)": [round(float(p) * 100.0, 2) for p in probs],
-    }).set_index("Class")
-    st.bar_chart(prob_df)
 
 
 if __name__ == "__main__":
