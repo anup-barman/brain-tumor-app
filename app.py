@@ -65,20 +65,26 @@ def apply_minimal_styles():
         h1, h2, h3 {
             color: #111827;
         }
-        p, li, label {
+        .stMarkdown p:not(.status-line), .stMarkdown li {
             color: #4B5563;
         }
-        .stDownloadButton > button {
-            background-color: #1E3A5F;
-            color: #FFFFFF;
-            border: 1px solid #1E3A5F;
-            border-radius: 4px;
-            font-weight: 500;
+        .stDownloadButton button {
+            background-color: #1E3A5F !important;
+            color: #FFFFFF !important;
+            border: 1px solid #1E3A5F !important;
+            border-radius: 4px !important;
+            font-weight: 500 !important;
+            white-space: nowrap !important;
         }
-        .stDownloadButton > button:hover {
-            background-color: #162C49;
-            border-color: #162C49;
-            color: #FFFFFF;
+        .stDownloadButton button p,
+        .stDownloadButton button span,
+        .stDownloadButton button div {
+            color: #FFFFFF !important;
+        }
+        .stDownloadButton button:hover {
+            background-color: #162C49 !important;
+            border-color: #162C49 !important;
+            color: #FFFFFF !important;
         }
         [data-testid="stExpander"] {
             border: 1px solid #D1D5DB;
@@ -559,7 +565,7 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
 
     # 1. Top row: plain status line + download button
     status_class = "status-tumor" if signals["is_tumor"] else "status-normal"
-    top_left, top_right = st.columns([3, 1], vertical_alignment="center")
+    top_left, top_right = st.columns([2.6, 1.2], vertical_alignment="center")
     with top_left:
         st.markdown(
             f'<p class="status-line {status_class}">{html.escape(report["result_line"])}</p>',
@@ -572,6 +578,7 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
             data=report["plain_text_report"],
             file_name="mri_analysis_report.txt",
             mime="text/plain",
+            type="primary",
             use_container_width=True,
         )
 
