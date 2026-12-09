@@ -29,464 +29,72 @@ SAMPLE_DESCRIPTIONS = {
     "sample_5_healthy.png": "Sample 5 — Healthy",
 }
 
-SAMPLE_PLACEHOLDER = "Select a sample MRI case..."
+SAMPLE_PLACEHOLDER = "Select a sample scan..."
 
 st.set_page_config(
-    page_title="NeuroScan AI | MRI Decision Support",
+    page_title="Brain MRI Screening Tool",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
-def inject_clinical_css():
-    """Apply clinical PACS visual system CSS variables and layout rules."""
+def apply_minimal_styles():
+    """Apply restrained spacing, flat hairlines, and hide default Streamlit chrome."""
     st.markdown(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
-        :root {
-            --ns-bg: #F8FAFC;
-            --ns-card: #FFFFFF;
-            --ns-border: #E2E8F0;
-            --ns-navy: #0F172A;
-            --ns-slate: #475569;
-            --ns-muted: #64748B;
-            --ns-teal: #0D9488;
-            --ns-teal-dark: #0F766E;
-            --ns-teal-soft: #F0FDFA;
-            --ns-red: #DC2626;
-            --ns-red-bg: #FEF2F2;
-            --ns-red-border: #FECACA;
-            --ns-green: #059669;
-            --ns-green-bg: #ECFDF5;
-            --ns-green-border: #A7F3D0;
-            --ns-amber: #B45309;
-            --ns-amber-bg: #FFFBEB;
-            --ns-amber-border: #FDE68A;
-        }
-
         #MainMenu, footer, [data-testid="stDecoration"] {
             display: none !important;
         }
-
         header[data-testid="stHeader"] {
             background: transparent !important;
         }
-
         .stApp {
-            background-color: var(--ns-bg);
-            color: var(--ns-navy);
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            overflow-x: clip;
+            background-color: #FFFFFF;
+            color: #111827;
         }
-
         .block-container {
             padding-top: 1.5rem;
-            padding-bottom: 2.5rem;
-            max-width: 1220px;
+            padding-bottom: 2.25rem;
+            max-width: 1120px;
         }
-
         [data-testid="stSidebar"] {
-            background-color: var(--ns-card);
-            border-right: 1px solid var(--ns-border);
+            background-color: #F3F4F6;
+            border-right: 1px solid #D1D5DB;
         }
-
-        [data-testid="stSidebar"] .block-container {
-            padding-top: 1.5rem;
-            padding-bottom: 1.5rem;
+        h1, h2, h3 {
+            color: #111827;
         }
-
-        h1, h2, h3, h4 {
-            color: var(--ns-navy);
-            letter-spacing: -0.02em;
+        p, li, label {
+            color: #4B5563;
         }
-
-        p, li, span, label {
-            color: var(--ns-slate);
-        }
-
-        /* Elevated clinical card wrapper */
-        [data-testid="stVerticalBlockBorderWrapper"] {
-            background-color: var(--ns-card);
-            border: 1px solid var(--ns-border) !important;
-            border-radius: 12px !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
-            padding: 0.25rem;
-        }
-
-        /* Clean top-level tabs */
-        [data-testid="stTabs"] [role="tablist"] {
-            gap: 1.5rem;
-            border-bottom: 1px solid var(--ns-border);
-            margin-bottom: 1.25rem;
-        }
-
-        [data-testid="stTabs"] [role="tab"] {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            font-weight: 600;
-            font-size: 0.95rem;
-            color: var(--ns-muted);
-            padding: 0.65rem 0.25rem;
-            border-bottom: 2px solid transparent;
-        }
-
-        [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
-            color: var(--ns-teal) !important;
-            border-bottom: 2px solid var(--ns-teal) !important;
-        }
-
-        /* Primary download CTA in medical teal */
         .stDownloadButton > button {
-            background-color: var(--ns-teal) !important;
-            color: #FFFFFF !important;
-            border: 1px solid var(--ns-teal) !important;
-            border-radius: 8px !important;
-            font-weight: 600 !important;
-            font-size: 0.875rem !important;
-            padding: 0.55rem 1rem !important;
-            transition: background-color 0.15s ease, transform 0.1s ease;
-        }
-
-        .stDownloadButton > button:hover {
-            background-color: var(--ns-teal-dark) !important;
-            border-color: var(--ns-teal-dark) !important;
-            color: #FFFFFF !important;
-        }
-
-        .stDownloadButton > button:active {
-            transform: scale(0.99);
-        }
-
-        /* Sidebar typography & footer */
-        .ns-sidebar-brand {
-            padding-bottom: 0.9rem;
-            margin-bottom: 1rem;
-            border-bottom: 1px solid var(--ns-border);
-        }
-
-        .ns-sidebar-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            letter-spacing: -0.025em;
-            line-height: 1.2;
-            margin: 0;
-        }
-
-        .ns-sidebar-sub {
-            font-size: 0.8rem;
+            background-color: #1E3A5F;
+            color: #FFFFFF;
+            border: 1px solid #1E3A5F;
+            border-radius: 4px;
             font-weight: 500;
-            color: var(--ns-muted);
-            margin-top: 0.25rem;
         }
-
-        .ns-sidebar-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--ns-muted);
-            margin: 0.75rem 0 0.35rem 0;
+        .stDownloadButton > button:hover {
+            background-color: #162C49;
+            border-color: #162C49;
+            color: #FFFFFF;
         }
-
-        .ns-team-footer {
-            margin-top: 1.5rem;
-            padding-top: 1rem;
-            border-top: 1px solid var(--ns-border);
+        [data-testid="stExpander"] {
+            border: 1px solid #D1D5DB;
+            border-radius: 4px;
         }
-
-        .ns-team-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 0.5rem;
-            font-size: 0.76rem;
-            line-height: 1.55;
-            color: var(--ns-slate);
-            flex-wrap: wrap;
-        }
-
-        .ns-team-id {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.7rem;
-            color: var(--ns-muted);
-        }
-
-        /* Top clinical masthead */
-        .ns-masthead {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            gap: 1rem;
-            flex-wrap: wrap;
-            margin-bottom: 0.75rem;
-        }
-
-        .ns-masthead-kicker {
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: var(--ns-teal);
-            margin-bottom: 0.2rem;
-        }
-
-        .ns-masthead-title {
-            font-size: 1.55rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            letter-spacing: -0.025em;
-            margin: 0;
-            line-height: 1.2;
-        }
-
-        /* Empty state card */
-        .ns-empty-card {
-            background: var(--ns-card);
-            border: 1px solid var(--ns-border);
-            border-radius: 14px;
-            padding: 2.75rem 2rem;
-            text-align: center;
-            max-width: 660px;
-            margin: 2rem auto;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }
-
-        .ns-empty-badge {
-            display: inline-block;
-            background: var(--ns-teal-soft);
-            color: var(--ns-teal-dark);
-            border: 1px solid #CCFBF1;
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            padding: 0.25rem 0.7rem;
-            border-radius: 999px;
-            margin-bottom: 0.9rem;
-        }
-
-        .ns-empty-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            margin: 0 0 0.55rem 0;
-        }
-
-        .ns-empty-text {
-            font-size: 0.95rem;
-            color: var(--ns-slate);
-            line-height: 1.6;
-            margin: 0 auto 1.4rem auto;
-            max-width: 500px;
-        }
-
-        .ns-step-row {
-            display: flex;
-            justify-content: center;
-            gap: 0.65rem;
-            flex-wrap: wrap;
-        }
-
-        .ns-step-chip {
-            background: var(--ns-bg);
-            border: 1px solid var(--ns-border);
-            color: var(--ns-slate);
-            font-size: 0.78rem;
+        .status-line {
+            font-size: 1.15rem;
             font-weight: 600;
-            padding: 0.35rem 0.75rem;
-            border-radius: 8px;
-        }
-
-        /* Result status banner */
-        .ns-banner-wrap {
-            display: flex;
-            align-items: center;
-            gap: 0.85rem;
-            flex-wrap: wrap;
-            min-width: 0;
-        }
-
-        .ns-status-pill {
-            display: inline-flex;
-            align-items: center;
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            padding: 0.32rem 0.75rem;
-            border-radius: 999px;
-            white-space: nowrap;
-        }
-
-        .ns-status-alert {
-            background: var(--ns-red-bg);
-            color: var(--ns-red);
-            border: 1px solid var(--ns-red-border);
-        }
-
-        .ns-status-normal {
-            background: var(--ns-green-bg);
-            color: var(--ns-green);
-            border: 1px solid var(--ns-green-border);
-        }
-
-        .ns-conf-pill {
-            display: inline-flex;
-            align-items: center;
-            font-size: 0.75rem;
-            font-weight: 600;
-            padding: 0.28rem 0.7rem;
-            border-radius: 999px;
-            background: var(--ns-bg);
-            color: var(--ns-navy);
-            border: 1px solid var(--ns-border);
-            white-space: nowrap;
-        }
-
-        .ns-conf-borderline {
-            background: var(--ns-amber-bg);
-            color: var(--ns-amber);
-            border: 1px solid var(--ns-amber-border);
-        }
-
-        .ns-banner-title {
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            margin: 0.35rem 0 0.15rem 0;
-            line-height: 1.3;
-        }
-
-        .ns-banner-meta {
-            font-size: 0.82rem;
-            color: var(--ns-muted);
-            overflow-wrap: anywhere;
-        }
-
-        .ns-mono {
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            color: var(--ns-navy);
-        }
-
-        /* Imaging card header */
-        .ns-card-header {
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            margin-bottom: 0.15rem;
-        }
-
-        .ns-card-sub {
-            font-size: 0.78rem;
-            color: var(--ns-muted);
-            margin-bottom: 0.65rem;
-        }
-
-        /* Clinical summary blocks */
-        .ns-summary-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 1.25rem;
-            margin-top: 0.5rem;
-        }
-
-        @media (max-width: 900px) {
-            .ns-summary-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .ns-summary-block {
-            background: var(--ns-bg);
-            border: 1px solid var(--ns-border);
-            border-radius: 10px;
-            padding: 1rem 1.1rem;
-            min-width: 0;
-        }
-
-        .ns-summary-kicker {
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: var(--ns-teal-dark);
-            margin-bottom: 0.45rem;
-        }
-
-        .ns-summary-body {
-            font-size: 0.89rem;
-            color: var(--ns-slate);
-            line-height: 1.6;
             margin: 0;
+            line-height: 1.4;
         }
-
-        .ns-summary-list {
-            margin: 0;
-            padding-left: 1.05rem;
-            font-size: 0.88rem;
-            color: var(--ns-slate);
-            line-height: 1.6;
+        .status-tumor {
+            color: #B91C1C;
         }
-
-        .ns-summary-list li + li {
-            margin-top: 0.35rem;
-        }
-
-        .ns-disclaimer-bar {
-            margin-top: 1rem;
-            padding-top: 0.8rem;
-            border-top: 1px solid var(--ns-border);
-            font-size: 0.78rem;
-            color: var(--ns-muted);
-            line-height: 1.5;
-        }
-
-        /* KPI cards on Model & System Info tab */
-        .ns-kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 1rem;
-            margin: 0.75rem 0 1.25rem 0;
-        }
-
-        @media (max-width: 900px) {
-            .ns-kpi-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-        .ns-kpi-card {
-            background: var(--ns-card);
-            border: 1px solid var(--ns-border);
-            border-radius: 12px;
-            padding: 1rem 1.15rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }
-
-        .ns-kpi-label {
-            font-size: 0.74rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--ns-muted);
-            margin-bottom: 0.35rem;
-        }
-
-        .ns-kpi-value {
-            font-size: 1.55rem;
-            font-weight: 700;
-            color: var(--ns-navy);
-            font-variant-numeric: tabular-nums;
-            line-height: 1.15;
-        }
-
-        .ns-kpi-sub {
-            font-size: 0.76rem;
-            color: var(--ns-muted);
-            margin-top: 0.25rem;
+        .status-normal {
+            color: #15803D;
         }
         </style>
         """,
@@ -709,7 +317,7 @@ def extract_mri_signals(img_rgb_224, heatmap_224, probs, pred_idx, class_names):
 
 
 def build_explanation_report(signals, source_name):
-    """Build a doctor-friendly clinical summary, technical appendix, and .txt export."""
+    """Build plain-English clinical summary, technical details, and .txt report."""
     is_tumor = signals["is_tumor"]
     quadrant = signals["quadrant"]
     area_pct = signals["high_attn_pct"]
@@ -727,107 +335,101 @@ def build_explanation_report(signals, source_name):
     conf_tier = signals["confidence_tier"]
 
     quadrant_phrase = (
-        "central area of the scan"
+        "central part of the scan"
         if quadrant == "central"
-        else f"{quadrant} area of the scan"
+        else f"{quadrant} part of the scan"
     )
 
     if is_tumor:
-        status_badge = "Suspicious Region Flagged"
-        status_headline = "Possible Brain Tumor Detected"
+        result_line = f"Result: Possible Tumor Detected ({conf_tier} Confidence)"
     else:
-        status_badge = "No Suspicious Mass Detected"
-        status_headline = "Appears Normal"
+        result_line = f"Result: No Tumor Detected ({conf_tier} Confidence)"
 
+    # 1. Focus Area
     if is_tumor:
         if area_pct < 15.0:
-            where_looked = (
-                f"A focused region in the {quadrant_phrase} drew strong attention, "
-                "pointing to a localized area of concern."
+            focus_area = (
+                f"The model concentrated on a small, well-defined region in the {quadrant_phrase}."
             )
         elif area_pct <= 35.0:
-            where_looked = (
-                f"A moderately sized region in the {quadrant_phrase} drew concentrated attention."
+            focus_area = (
+                f"The model concentrated on a moderate region in the {quadrant_phrase}."
             )
         else:
-            where_looked = (
-                f"A broader region centered near the {quadrant_phrase} drew widespread attention "
-                "across adjacent tissue."
+            focus_area = (
+                f"Attention covered a wider region around the {quadrant_phrase} and nearby tissue."
             )
     else:
         if area_pct >= 25.0:
-            where_looked = (
-                "No single focal area stood out; attention was spread evenly across normal brain tissue."
+            focus_area = (
+                "No isolated focal region stood out; attention remained spread across normal brain tissue."
             )
         else:
-            where_looked = (
-                f"No suspicious focal mass stood out; only mild, non-specific attention appeared "
-                f"near the {quadrant_phrase}, consistent with normal brain structures."
+            focus_area = (
+                f"No suspicious focal mass stood out; mild attention near the {quadrant_phrase} "
+                "matched normal anatomical structure."
             )
 
+    # 2. Visual Notes
     if abs(delta) >= 20.0:
         tone = "brighter" if delta > 0 else "darker"
-        border_note = ", with distinct structural borders" if edge_pct >= 4.0 else ""
-        contrast_obs = (
-            f"The highlighted area appears noticeably {tone} than surrounding brain tissue{border_note}."
+        border_text = " with visible tissue borders" if edge_pct >= 4.0 else ""
+        contrast_note = (
+            f"The highlighted area looks noticeably {tone} than surrounding tissue{border_text}."
         )
     elif edge_pct >= 4.0 and is_tumor:
-        contrast_obs = (
-            "The highlighted area shows distinct internal tissue boundaries compared with adjacent regions."
+        contrast_note = (
+            "The highlighted area shows distinct internal tissue boundaries compared with surrounding tissue."
         )
     elif abs(delta) >= 8.0:
         if is_tumor:
-            contrast_obs = (
-                "The highlighted region shows mild contrast variation compared with surrounding tissue."
-            )
+            contrast_note = "The highlighted area shows moderate brightness difference from surrounding tissue."
         else:
-            contrast_obs = (
-                "The highlighted region shows mild brightness variation without sharp mass-like margins."
-            )
+            contrast_note = "The highlighted area shows mild brightness variation without sharp mass-like borders."
     else:
-        contrast_obs = (
-            "Tissue brightness and texture across the highlighted area appear uniform and consistent "
-            "with surrounding brain tissue."
-        )
+        contrast_note = "Tissue brightness and texture look uniform across the highlighted region."
 
     if asym_level == "Elevated":
-        symmetry_obs = "Noticeable difference in appearance compared to the opposite hemisphere."
+        symmetry_note = "The left and right hemispheres show a noticeable difference in appearance."
     elif asym_level == "Moderate":
-        symmetry_obs = (
-            "Mild structural difference between the left and right sides of the scan, which may "
-            "reflect scan slice angle or subtle regional variation."
+        symmetry_note = (
+            "There is a mild difference between the left and right sides, which can come from slice "
+            "angle or subtle regional variation."
         )
     else:
-        symmetry_obs = "Left and right sides of the scan appear well-balanced."
+        symmetry_note = "The left and right sides of the scan appear well-balanced."
 
+    visual_notes = f"{contrast_note} {symmetry_note}"
+
+    # 3. Recommended Next Step
     if is_tumor and conf_tier == "High":
         next_step = (
-            "Recommend priority review by a qualified radiologist, along with correlation to "
+            "Schedule priority review with a qualified radiologist and compare against full "
             "multi-planar and contrast-enhanced MRI sequences."
         )
     elif is_tumor and conf_tier == "Moderate":
         next_step = (
-            "Recommend timely review by a qualified radiologist and inspection of adjacent MRI "
-            "slices to confirm the flagged region."
+            "Have a qualified radiologist review this scan along with adjacent MRI slices to "
+            "verify the flagged region."
         )
     elif is_tumor:
         next_step = (
-            "Borderline result — manual review by a qualified radiologist is strongly advised, and "
-            "repeat or higher-resolution imaging may be helpful."
+            "Because the result is borderline, manual radiologist review is strongly advised; "
+            "repeat or higher-resolution imaging may also help."
         )
     elif conf_tier == "High":
         next_step = (
-            "Routine clinical correlation recommended alongside patient history and physical findings."
+            "No mass-like abnormality was flagged. Correlate with patient symptoms and routine clinical judgment."
         )
     else:
         next_step = (
-            "Scan leans normal, though certainty is borderline — manual review of adjacent MRI "
-            "slices is advised if clinical symptoms persist."
+            "The scan leans normal, though confidence is borderline. Review adjacent slices if "
+            "clinical symptoms persist."
         )
 
     disclaimer = (
-        "Medical Disclaimer: This tool is an academic decision-support prototype and is NOT a "
-        "certified medical device. All findings must be verified by a qualified radiologist or physician."
+        "Disclaimer: Academic prototype for decision-support research only; not a certified "
+        "medical device and not a substitute for radiologist diagnosis."
     )
 
     technical_items = [
@@ -855,41 +457,31 @@ def build_explanation_report(signals, source_name):
     ]
 
     plain_lines = [
-        "NEUROSCAN AI — CLINICAL MRI SCREENING REPORT",
-        "=" * 46,
+        "BRAIN MRI SCREENING TOOL — ANALYSIS REPORT",
+        "=" * 43,
         f"Scan File: {source_name}",
+        result_line,
         "",
         "CLINICAL SUMMARY",
         "-" * 16,
-        f"Screening Result: {status_badge} — {status_headline}",
-        f"Confidence Level: {conf_tier}",
-        "",
-        "Where the System Looked:",
-        f"  {where_looked}",
-        "",
-        "Visual Observations:",
-        f"  - Tissue Appearance: {contrast_obs}",
-        f"  - Brain Symmetry: {symmetry_obs}",
-        "",
-        "Suggested Next Step:",
-        f"  {next_step}",
+        f"Focus Area: {focus_area}",
+        f"Visual Notes: {visual_notes}",
+        f"Recommended Next Step: {next_step}",
         "",
         disclaimer,
         "",
-        "TECHNICAL APPENDIX (FOR TECHNICAL REVIEW)",
-        "-" * 42,
+        "TECHNICAL DETAILS",
+        "-" * 17,
     ]
     for label, value in technical_items:
         plain_lines.append(f"- {label}: {value}")
     plain_lines.append("")
 
     return {
-        "status_badge": status_badge,
-        "status_headline": status_headline,
+        "result_line": result_line,
         "confidence_tier": conf_tier,
-        "where_looked": where_looked,
-        "contrast_obs": contrast_obs,
-        "symmetry_obs": symmetry_obs,
+        "focus_area": focus_area,
+        "visual_notes": visual_notes,
         "next_step": next_step,
         "disclaimer": disclaimer,
         "technical_items": technical_items,
@@ -898,23 +490,14 @@ def build_explanation_report(signals, source_name):
 
 
 def render_sidebar(sample_files):
-    """Render minimal clinical controls and team footer in the left sidebar."""
+    """Render strictly functional input controls and team member list."""
     with st.sidebar:
-        st.markdown(
-            """
-            <div class="ns-sidebar-brand">
-                <div class="ns-sidebar-title">NeuroScan AI</div>
-                <div class="ns-sidebar-sub">Brain MRI Decision Support</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.markdown("### Brain MRI Screening Tool")
+        st.caption("CSE431 — Group 08")
 
-        st.markdown('<div class="ns-sidebar-label">Scan Input</div>', unsafe_allow_html=True)
         uploaded_file = st.file_uploader(
-            "Upload MRI Scan (JPG / PNG)",
+            "Upload MRI Scan",
             type=["jpg", "jpeg", "png", "tif", "tiff"],
-            help="Upload an axial, coronal, or sagittal brain MRI image.",
         )
 
         sample_map = {
@@ -923,63 +506,30 @@ def render_sidebar(sample_files):
         }
         sample_options = [SAMPLE_PLACEHOLDER] + list(sample_map.keys())
         selected_sample_label = st.selectbox(
-            "Or Load Preloaded Sample Case",
+            "Or load a sample scan",
             options=sample_options,
             index=0,
         )
 
-        st.markdown('<div class="ns-sidebar-label">Overlay Control</div>', unsafe_allow_html=True)
         alpha = st.slider(
-            "Heatmap Overlay Opacity",
+            "Highlight opacity",
             min_value=0.15,
             max_value=0.75,
             value=0.45,
             step=0.05,
         )
 
-        team_rows = "".join(
-            f'<div class="ns-team-item"><span>{html.escape(name)}</span>'
-            f'<span class="ns-team-id">{html.escape(sid)}</span></div>'
-            for name, sid, _ in TEAM_MEMBERS
-        )
-        st.markdown(
-            f"""
-            <div class="ns-team-footer">
-                <div class="ns-sidebar-label" style="margin-top:0;">CSE431 Project Team</div>
-                {team_rows}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        st.divider()
+        st.caption("CSE431 Project Team")
+        for name, sid, _ in TEAM_MEMBERS:
+            st.caption(f"{name} — {sid}")
 
     selected_sample_path = sample_map.get(selected_sample_label)
     return uploaded_file, selected_sample_path, alpha
 
 
-def render_empty_state():
-    """Render clean centered instruction card when no scan has been loaded."""
-    st.markdown(
-        """
-        <div class="ns-empty-card">
-            <div class="ns-empty-badge">Ready for Screening</div>
-            <h2 class="ns-empty-title">No MRI Scan Loaded</h2>
-            <p class="ns-empty-text">
-                Upload a brain MRI image (JPG or PNG) or select a preloaded sample case from
-                the left sidebar to run automated screening and visual region analysis.
-            </p>
-            <div class="ns-step-row">
-                <span class="ns-step-chip">1. Upload or Select MRI</span>
-                <span class="ns-step-chip">2. Inspect AI Focus Map</span>
-                <span class="ns-step-chip">3. Review Clinical Summary</span>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
 def render_screening_tab(model, class_names, uploaded_file, selected_sample_path, alpha):
-    """Render Tab 1: MRI Screening workflow and clinical report."""
+    """Render Screening tab with side-by-side scans, plain clinical summary, and technical expander."""
     active_image = None
     source_name = None
 
@@ -991,7 +541,7 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
         source_name = selected_sample_path.name
 
     if active_image is None:
-        render_empty_state()
+        st.info("Upload an MRI scan or load a sample scan from the sidebar to run screening.")
         return
 
     resized_224 = np.asarray(
@@ -999,7 +549,7 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
         dtype=np.uint8,
     )
 
-    with st.spinner("Analyzing MRI scan and generating clinical summary..."):
+    with st.spinner("Running screening and generating summary..."):
         probs, pred_idx, gradcam_overlay, heatmap_224 = compute_gradcam_and_predict(
             model, resized_224, alpha=alpha
         )
@@ -1007,87 +557,45 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
     signals = extract_mri_signals(resized_224, heatmap_224, probs, pred_idx, class_names)
     report = build_explanation_report(signals, source_name)
 
-    # 1. Top Result Banner (Card)
-    status_cls = "ns-status-alert" if signals["is_tumor"] else "ns-status-normal"
-    conf_cls = "ns-conf-pill ns-conf-borderline" if report["confidence_tier"] == "Borderline" else "ns-conf-pill"
-    safe_source = html.escape(source_name)
-
-    with st.container(border=True):
-        banner_left, banner_right = st.columns([3.2, 1.3], vertical_alignment="center")
-        with banner_left:
-            st.markdown(
-                f"""
-                <div class="ns-banner-wrap">
-                    <span class="ns-status-pill {status_cls}">{html.escape(report['status_badge'])}</span>
-                    <span class="{conf_cls}">Confidence: {html.escape(report['confidence_tier'])}</span>
-                </div>
-                <div class="ns-banner-title">{html.escape(report['status_headline'])}</div>
-                <div class="ns-banner-meta">Active Scan: <span class="ns-mono">{safe_source}</span></div>
-                """,
-                unsafe_allow_html=True,
-            )
-        with banner_right:
-            st.download_button(
-                label="Download Clinical Report (.txt)",
-                data=report["plain_text_report"],
-                file_name="mri_analysis_report.txt",
-                mime="text/plain",
-                use_container_width=True,
-            )
-
-    # 2. Imaging Comparison (2 Equal Columns inside clean cards)
-    img_col1, img_col2 = st.columns(2, gap="medium")
-    with img_col1:
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="ns-card-header">Original MRI Scan</div>
-                <div class="ns-card-sub">Standardized 224 x 224 RGB input</div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.image(resized_224, use_container_width=True)
-
-    with img_col2:
-        with st.container(border=True):
-            st.markdown(
-                """
-                <div class="ns-card-header">AI Focus Map (Highlighted Region)</div>
-                <div class="ns-card-sub">Warmer regions indicate areas driving the screening result</div>
-                """,
-                unsafe_allow_html=True,
-            )
-            st.image(gradcam_overlay, use_container_width=True)
-
-    # 3. Doctor-Friendly Clinical Summary (Clean Structured Card)
-    with st.container(border=True):
+    # 1. Top row: plain status line + download button
+    status_class = "status-tumor" if signals["is_tumor"] else "status-normal"
+    top_left, top_right = st.columns([3, 1], vertical_alignment="center")
+    with top_left:
         st.markdown(
-            f"""
-            <div class="ns-card-header" style="font-size:1.05rem;">Clinical Summary</div>
-            <div class="ns-summary-grid">
-                <div class="ns-summary-block">
-                    <div class="ns-summary-kicker">Where the System Looked</div>
-                    <p class="ns-summary-body">{html.escape(report['where_looked'])}</p>
-                </div>
-                <div class="ns-summary-block">
-                    <div class="ns-summary-kicker">Visual Observations</div>
-                    <ul class="ns-summary-list">
-                        <li><strong>Tissue Contrast:</strong> {html.escape(report['contrast_obs'])}</li>
-                        <li><strong>Left–Right Symmetry:</strong> {html.escape(report['symmetry_obs'])}</li>
-                    </ul>
-                </div>
-                <div class="ns-summary-block">
-                    <div class="ns-summary-kicker">Suggested Next Step</div>
-                    <p class="ns-summary-body">{html.escape(report['next_step'])}</p>
-                </div>
-            </div>
-            <div class="ns-disclaimer-bar">{html.escape(report['disclaimer'])}</div>
-            """,
+            f'<p class="status-line {status_class}">{html.escape(report["result_line"])}</p>',
             unsafe_allow_html=True,
         )
+        st.caption(f"Scan file: {source_name}")
+    with top_right:
+        st.download_button(
+            label="Download Report (.txt)",
+            data=report["plain_text_report"],
+            file_name="mri_analysis_report.txt",
+            mime="text/plain",
+            use_container_width=True,
+        )
 
-    # 4. Collapsible Technical Section
-    with st.expander("Technical AI Details (For Technical Review)", expanded=False):
+    st.divider()
+
+    # 2. Side-by-side images
+    img_col1, img_col2 = st.columns(2)
+    with img_col1:
+        st.image(resized_224, caption="Original Scan", use_container_width=True)
+    with img_col2:
+        st.image(gradcam_overlay, caption="Highlighted Region", use_container_width=True)
+
+    st.divider()
+
+    # 3. Plain-English clinical summary
+    st.markdown(
+        f"- **Focus Area:** {report['focus_area']}\n"
+        f"- **Visual Notes:** {report['visual_notes']}\n"
+        f"- **Recommended Next Step:** {report['next_step']}"
+    )
+    st.caption(report["disclaimer"])
+
+    # 4. Collapsed technical details
+    with st.expander("Technical Details", expanded=False):
         for label, value in report["technical_items"]:
             st.markdown(f"- **{label}:** {value}")
         prob_df = pd.DataFrame({
@@ -1097,72 +605,41 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
         st.bar_chart(prob_df)
 
 
-def render_system_info_tab():
-    """Render Tab 2: Model architecture summary, 4-metric KPI row, and team table."""
-    with st.container(border=True):
-        st.markdown(
-            """
-            <div class="ns-card-header" style="font-size:1.05rem;">Model Architecture &amp; Training Overview</div>
-            <p class="ns-summary-body" style="margin-top:0.4rem;">
-                NeuroScan AI runs a fine-tuned <strong>MobileNetV2</strong> convolutional neural network
-                trained on <strong>4,056 deduplicated brain MRI scans</strong> (544 exact MD5 duplicates
-                removed prior to splitting) across a stratified 70% / 15% / 15% train, validation, and
-                held-out test partition. Spatial explanations are computed directly from the final
-                convolutional activation layer (<span class="ns-mono">out_relu</span>) via Grad-CAM.
-                Across 8 benchmarked models from 6 model families, tuned SVM (RBF) reached 98.19%
-                accuracy on tabular features, while fine-tuned MobileNetV2 achieved the highest ROC-AUC
-                and provides direct spatial interpretability on raw MRI slices.
-            </p>
-            """,
-            unsafe_allow_html=True,
-        )
+def render_about_tab():
+    """Render About the Model tab with dataset/model notes, test metrics, and team table."""
+    st.write(
+        "This tool uses a fine-tuned MobileNetV2 convolutional neural network trained on 4,056 "
+        "deduplicated brain MRI scans (after removing 544 exact duplicates) split 70% / 15% / 15% "
+        "into training, validation, and test sets. Spatial highlights are generated from the "
+        "model's final convolutional layer (`out_relu`) using Grad-CAM. Across 8 tested models from "
+        "6 model families, MobileNetV2 achieved the highest ROC-AUC and supports direct region "
+        "attribution on MRI images."
+    )
 
     st.markdown(
         """
-        <div class="ns-kpi-grid">
-            <div class="ns-kpi-card">
-                <div class="ns-kpi-label">Test Accuracy</div>
-                <div class="ns-kpi-value">97.70%</div>
-                <div class="ns-kpi-sub">Held-out test partition</div>
-            </div>
-            <div class="ns-kpi-card">
-                <div class="ns-kpi-label">Macro F1</div>
-                <div class="ns-kpi-value">97.67%</div>
-                <div class="ns-kpi-sub">Balanced across classes</div>
-            </div>
-            <div class="ns-kpi-card">
-                <div class="ns-kpi-label">ROC-AUC</div>
-                <div class="ns-kpi-value">99.76%</div>
-                <div class="ns-kpi-sub">Highest among 8 models</div>
-            </div>
-            <div class="ns-kpi-card">
-                <div class="ns-kpi-label">Test Set</div>
-                <div class="ns-kpi-value">609 scans</div>
-                <div class="ns-kpi-sub">15% stratified split</div>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+| Metric | Held-Out Test Score |
+| :--- | :--- |
+| Test Accuracy | 97.70% |
+| Macro F1 | 97.67% |
+| ROC-AUC | 99.76% |
+| Test Set Size | 609 scans |
+        """
     )
 
-    with st.container(border=True):
-        st.markdown(
-            '<div class="ns-card-header" style="font-size:1.05rem; margin-bottom:0.5rem;">'
-            "CSE431 Project Team (Fall 2026)</div>",
-            unsafe_allow_html=True,
-        )
-        team_df = pd.DataFrame(
-            TEAM_MEMBERS,
-            columns=["Member Name", "Student ID", "Primary Responsibility"],
-        )
-        st.dataframe(team_df, use_container_width=True, hide_index=True)
+    st.subheader("Project Team (CSE431 — Fall 2026)")
+    team_df = pd.DataFrame(
+        TEAM_MEMBERS,
+        columns=["Member", "Student ID", "Role"],
+    )
+    st.table(team_df)
 
 
 def main():
-    inject_clinical_css()
+    apply_minimal_styles()
 
     if not MODEL_PATH.exists() or not ENCODER_PATH.exists():
-        st.error("Model or label encoder artifact is missing from the app directory.")
+        st.error("Model or label encoder file is missing from the app directory.")
         st.stop()
 
     model, label_encoder = load_inference_assets()
@@ -1171,23 +648,14 @@ def main():
 
     uploaded_file, selected_sample_path, alpha = render_sidebar(sample_files)
 
-    st.markdown(
-        """
-        <div class="ns-masthead">
-            <div>
-                <div class="ns-masthead-kicker">Clinical Radiology Decision Support</div>
-                <h1 class="ns-masthead-title">NeuroScan AI — Brain Tumor MRI Screening</h1>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.title("Brain MRI Screening Tool")
+    st.caption("CSE431 Clinical Decision Support — Group 08")
 
-    tab_screening, tab_system = st.tabs(["MRI Screening", "Model & System Info"])
+    tab_screening, tab_about = st.tabs(["Screening", "About the Model"])
     with tab_screening:
         render_screening_tab(model, class_names, uploaded_file, selected_sample_path, alpha)
-    with tab_system:
-        render_system_info_tab()
+    with tab_about:
+        render_about_tab()
 
 
 if __name__ == "__main__":
