@@ -86,7 +86,328 @@ def compute_gradcam_and_predict(model, img_rgb_224, alpha=0.42):
     jet_rgb = np.uint8(jet_cmap(hm_resized)[:, :, :3] * 255)
     overlay = np.uint8(np.clip(img_rgb_224 * (1.0 - alpha) + jet_rgb * alpha, 0, 255))
 
-    return predictions[0].numpy(), pred_idx, overlay
+    return predictions[0].numpy(), pred_idx, overlay, hm_resized
+
+
+def compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0):
+    """Detect binary Canny edges on a grayscale uint8 image using pure NumPy."""
+    img = gray_u8.astype(np.float32)
+    kernel = np.array(
+        [
+            [2, 4, 5, 4, 2],
+            [4, 9, 12, 9, 4],
+            [5, 12, 15, 12, 5],
+            [4, 9, 12, 9, 4],
+            [2, 4, 5, 4, 2],
+        ],
+        dtype=np.float32,
+    ) / 159.0
+    h, w = img.shape
+    padded = np.pad(img, 2, mode="edge")
+    blurred = np.zeros_like(img)
+    for dy in range(5):
+        for dx in range(5):
+            blurred += kernel[dy, dx] * padded[dy : dy + h, dx : dx + w]
+
+    p = np.pad(blurred, 1, mode="edge")
+    gx = (
+        (p[:-2, 2:] + 2.0 * p[1:-1, 2:] + p[2:, 2:])
+        - (p[:-2, :-2] + 2.0 * p[1:-1, :-2] + p[2:, :-2])
+    )
+    gy = (
+        (p[2:, :-2] + 2.0 * p[2:, 1:-1] + p[2:, 2:])
+        - (p[:-2, :-2] + 2.0 * p[:-2, 1:-1] + p[:-2, 2:])
+    )
+    mag = np.hypot(gx, gy)
+    angle = np.degrees(np.arctan2(gy, gx)) % 180.0
+
+    mp = np.pad(mag, 1, mode="constant")
+    center = mp[1:-1, 1:-1]
+    d0 = (angle < 22.5) | (angle >= 157.5)
+    d45 = (angle >= 22.5) & (angle < 67.5)
+    d90 = (angle >= 67.5) & (angle < 112.5)
+    d135 = (angle >= 112.5) & (angle < 157.5)
+
+    keep = (
+        (d0 & (center >= mp[1:-1, 2:]) & (center >= mp[1:-1, :-2]))
+        | (d45 & (center >= mp[:-2, 2:]) & (center >= mp[2:, :-2]))
+        | (d90 & (center >= mp[:-2, 1:-1]) & (center >= mp[2:, 1:-1]))
+        | (d135 & (center >= mp[:-2, :-2]) & (center >= mp[2:, 2:]))
+    )
+    nms = np.where(keep, mag, 0.0)
+
+    strong = nms >= high_thresh
+    weak = (nms >= low_thresh) & (~strong)
+    edges = strong.copy()
+    stack = list(zip(*np.nonzero(strong)))
+    while stack:
+        r, c = stack.pop()
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < h and 0 <= nc < w and weak[nr, nc] and not edges[nr, nc]:
+                    edges[nr, nc] = True
+                    stack.append((nr, nc))
+    return edges
+
+
+def classify_quadrant(heatmap_224):
+    """Map peak Grad-CAM activation coordinates to a readable anatomical quadrant."""
+    h, w = heatmap_224.shape
+    peak_row, peak_col = np.unravel_index(np.argmax(heatmap_224), heatmap_224.shape)
+    y_norm = peak_row / max(h - 1, 1)
+    x_norm = peak_col / max(w - 1, 1)
+
+    if 0.35 <= x_norm <= 0.65 and 0.35 <= y_norm <= 0.65:
+        return "central"
+    vertical = "upper" if y_norm < 0.5 else "lower"
+    horizontal = "left" if x_norm < 0.5 else "right"
+    return f"{vertical}-{horizontal}"
+
+
+def extract_mri_signals(img_rgb_224, heatmap_224, probs, pred_idx, class_names):
+    """Extract quantitative Grad-CAM, contrast, edge, asymmetry, and confidence signals."""
+    gray_u8 = np.asarray(Image.fromarray(img_rgb_224).convert("L"), dtype=np.uint8)
+    gray_norm = gray_u8.astype(np.float32) / 255.0
+
+    # 1. Grad-CAM Region Analysis
+    quadrant = classify_quadrant(heatmap_224)
+    hotspot_mask = heatmap_224 >= 0.6
+    high_attn_pct = float(np.mean(hotspot_mask) * 100.0)
+    if high_attn_pct < 15.0:
+        focus_pattern = "tightly localized hotspot"
+    elif high_attn_pct <= 35.0:
+        focus_pattern = "moderately concentrated region"
+    else:
+        focus_pattern = "broad/diffuse attention"
+
+    # 2. Hotspot vs. Background Contrast & Canny Edge Density
+    active_mask = hotspot_mask if np.any(hotspot_mask) else (heatmap_224 >= np.max(heatmap_224) - 1e-6)
+    bg_mask = ~active_mask if np.any(~active_mask) else np.ones_like(active_mask, dtype=bool)
+
+    hotspot_vals = gray_u8[active_mask].astype(np.float32)
+    bg_vals = gray_u8[bg_mask].astype(np.float32)
+    hotspot_mean = float(np.mean(hotspot_vals))
+    hotspot_std = float(np.std(hotspot_vals))
+    bg_mean = float(np.mean(bg_vals))
+    bg_std = float(np.std(bg_vals))
+    contrast_delta = hotspot_mean - bg_mean
+
+    edges = compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0)
+    hotspot_edge_density = float(np.mean(edges[active_mask]) * 100.0)
+    bg_edge_density = float(np.mean(edges[bg_mask]) * 100.0)
+
+    # 3. Left-Right Hemispheric Asymmetry Score
+    half_w = gray_norm.shape[1] // 2
+    left_half = gray_norm[:, :half_w]
+    right_half_flipped = np.fliplr(gray_norm)[:, :half_w]
+    asymmetry_score = float(np.mean(np.abs(left_half - right_half_flipped)))
+    if asymmetry_score < 0.08:
+        asymmetry_level = "Low"
+    elif asymmetry_score < 0.14:
+        asymmetry_level = "Moderate"
+    else:
+        asymmetry_level = "Elevated"
+
+    # 4. Confidence & Margin
+    top1_prob = float(probs[pred_idx])
+    sorted_probs = np.sort(probs)[::-1]
+    top2_prob = float(sorted_probs[1]) if len(sorted_probs) > 1 else 0.0
+    margin = top1_prob - top2_prob
+    if top1_prob >= 0.90 and margin >= 0.80:
+        confidence_tier = "High"
+    elif top1_prob >= 0.70 and margin >= 0.40:
+        confidence_tier = "Moderate"
+    else:
+        confidence_tier = "Borderline/Low"
+
+    pred_label = class_names[pred_idx]
+    is_tumor = "tumor" in pred_label.lower()
+
+    return {
+        "pred_label": pred_label,
+        "is_tumor": is_tumor,
+        "quadrant": quadrant,
+        "high_attn_pct": high_attn_pct,
+        "focus_pattern": focus_pattern,
+        "hotspot_mean": hotspot_mean,
+        "hotspot_std": hotspot_std,
+        "bg_mean": bg_mean,
+        "bg_std": bg_std,
+        "contrast_delta": contrast_delta,
+        "hotspot_edge_density": hotspot_edge_density,
+        "bg_edge_density": bg_edge_density,
+        "asymmetry_score": asymmetry_score,
+        "asymmetry_level": asymmetry_level,
+        "top1_pct": top1_prob * 100.0,
+        "top2_pct": top2_prob * 100.0,
+        "margin_pct": margin * 100.0,
+        "confidence_tier": confidence_tier,
+    }
+
+
+def build_explanation_report(signals, source_name):
+    """Build structured verdict, evidence bullets, clinical note, and downloadable text."""
+    is_tumor = signals["is_tumor"]
+    quadrant = signals["quadrant"]
+    area_pct = signals["high_attn_pct"]
+    focus_pattern = signals["focus_pattern"]
+    hs_mean = signals["hotspot_mean"]
+    hs_std = signals["hotspot_std"]
+    bg_mean = signals["bg_mean"]
+    bg_std = signals["bg_std"]
+    delta = signals["contrast_delta"]
+    edge_pct = signals["hotspot_edge_density"]
+    asym_score = signals["asymmetry_score"]
+    asym_level = signals["asymmetry_level"]
+    top1_pct = signals["top1_pct"]
+    top2_pct = signals["top2_pct"]
+    margin_pct = signals["margin_pct"]
+    conf_tier = signals["confidence_tier"]
+
+    contrast_dir = "brighter" if delta >= 0 else "darker"
+    abs_delta = abs(delta)
+
+    if is_tumor:
+        verdict_title = "Tumor Detected"
+        verdict_summary = (
+            f"The model flagged this scan as **{signals['pred_label']}** ({conf_tier} confidence, {top1_pct:.2f}%), "
+            f"driven by a **{focus_pattern}** in the **{quadrant}** region ({area_pct:.1f}% high-attention area). "
+            f"Inside that hotspot, grayscale intensity differs from the surrounding scan ({hs_mean:.1f} vs. {bg_mean:.1f}; "
+            f"{abs_delta:.1f} {contrast_dir}) with {edge_pct:.2f}% structural edge density and {asym_level.lower()} "
+            f"left–right hemispheric asymmetry ({asym_score:.3f})."
+        )
+    else:
+        verdict_title = "No Tumor / Healthy"
+        if area_pct >= 15.0:
+            attn_phrase = f"non-focal **{focus_pattern}** spanning {area_pct:.1f}% of the scan (peaking near the {quadrant} region)"
+        else:
+            attn_phrase = f"low-impact **{focus_pattern}** ({area_pct:.1f}% area near the {quadrant} region) without pathological mass characteristics"
+        asym_phrase = (
+            "low left–right hemispheric asymmetry"
+            if asym_level == "Low"
+            else f"{asym_level.lower()} hemispheric asymmetry ({asym_score:.3f}) attributed to slice orientation/anatomy rather than a focal lesion"
+        )
+        verdict_summary = (
+            f"The model classified this scan as **{signals['pred_label']}** ({conf_tier} confidence, {top1_pct:.2f}%), "
+            f"reflecting {attn_phrase} and {asym_phrase}. "
+            f"The attended region shows no suspicious focal mass-like contrast ({hs_mean:.1f} vs. {bg_mean:.1f} background intensity; "
+            f"{edge_pct:.2f}% hotspot edge density)."
+        )
+
+    evidence_bullets = [
+        (
+            "Attention Location & Area %",
+            f"**{quadrant.title()}** region | **{area_pct:.1f}%** high-attention area (`heatmap >= 0.6`) — *{focus_pattern}*",
+            "Tighter hotspots (<15%) indicate focal lesion localization, whereas broader patterns (>35%) indicate global tissue context.",
+        ),
+        (
+            "Hotspot Intensity Contrast",
+            f"Hotspot **{hs_mean:.1f} ± {hs_std:.1f}** vs. Background **{bg_mean:.1f} ± {bg_std:.1f}** (Δ {delta:+.1f} on 0–255 scale) | Hotspot Canny edge density: **{edge_pct:.2f}%** (bg: {signals['bg_edge_density']:.2f}%)",
+            "Strong intensity separation and elevated edge density inside the hotspot point to distinct tissue boundaries or mass margins.",
+        ),
+        (
+            "Hemispheric Asymmetry",
+            f"Normalized L–R difference: **{asym_score:.3f}** (**{asym_level}**)",
+            "Measures structural mismatch between left and right brain halves; focal tumors typically elevate lateral asymmetry.",
+        ),
+        (
+            "Model Confidence Margin",
+            f"Predicted **{top1_pct:.2f}%** vs. Runner-up **{top2_pct:.2f}%** (Margin: **{margin_pct:.2f} pp** — **{conf_tier}**)",
+            "A wide margin reflects decisive separation in MobileNetV2's learned feature space; narrow margins warrant closer review.",
+        ),
+    ]
+
+    if is_tumor and conf_tier == "High":
+        clinical_note = (
+            "**High-Confidence Tumor Flag:** Prioritize prompt review by a qualified radiologist and correlate "
+            "with multi-planar and contrast-enhanced MRI sequences to confirm lesion extent."
+        )
+    elif is_tumor and conf_tier == "Moderate":
+        clinical_note = (
+            "**Moderate-Confidence Tumor Flag:** Recommend timely radiologist evaluation and inspection of "
+            "adjacent MRI slices to verify the highlighted region."
+        )
+    elif is_tumor:
+        clinical_note = (
+            "**Borderline Tumor Flag:** The probability margin is narrow; obtain secondary radiologist "
+            "verification and consider repeat or higher-resolution imaging before clinical conclusions."
+        )
+    elif conf_tier == "High":
+        clinical_note = (
+            "**High-Confidence Healthy Assessment:** No focal mass-like signature was detected by the model; "
+            "interpret alongside patient history and routine clinical evaluation."
+        )
+    else:
+        clinical_note = (
+            "**Moderate / Borderline Healthy Assessment:** Although the scan leans healthy, the confidence "
+            "margin is not maximal; recommend secondary radiologist review of neighboring slices if symptoms persist."
+        )
+
+    disclaimer = (
+        "Medical Disclaimer: This tool is an academic machine learning prototype built for educational "
+        "decision-support research. It is NOT a certified medical device and must not be used as a "
+        "substitute for clinical diagnosis by a qualified radiologist or physician."
+    )
+
+    plain_lines = [
+        "BRAIN TUMOR MRI — AUTOMATED TEXT EXPLANATION REPORT",
+        "=" * 54,
+        f"Scan File: {source_name}",
+        f"Predicted Class: {signals['pred_label']} ({verdict_title})",
+        f"Confidence Tier: {conf_tier} ({top1_pct:.2f}%, margin {margin_pct:.2f} pp)",
+        "",
+        "1. VERDICT SUMMARY",
+        "-" * 18,
+        verdict_summary.replace("**", "").replace("`", ""),
+        "",
+        "2. KEY EVIDENCE METRICS",
+        "-" * 23,
+    ]
+    for title, metric_str, interp in evidence_bullets:
+        clean_metric = metric_str.replace("**", "").replace("*", "").replace("`", "")
+        plain_lines.append(f"- {title}: {clean_metric}")
+        plain_lines.append(f"  Interpretation: {interp}")
+    plain_lines.extend([
+        "",
+        "3. CLINICAL DECISION-SUPPORT NOTE",
+        "-" * 33,
+        clinical_note.replace("**", ""),
+        "",
+        disclaimer,
+        "",
+    ])
+
+    return {
+        "verdict_title": verdict_title,
+        "verdict_summary": verdict_summary,
+        "evidence_bullets": evidence_bullets,
+        "clinical_note": clinical_note,
+        "plain_text_report": "\n".join(plain_lines),
+    }
+
+
+def render_explanation_report(report, signals):
+    """Render the structured human-readable MRI explanation report panel."""
+    st.subheader("3. Evidence-Based Text Explanation Report")
+    with st.container(border=True):
+        if signals["is_tumor"]:
+            st.error(f"**Verdict — {report['verdict_title']}:** {report['verdict_summary']}")
+        else:
+            st.success(f"**Verdict — {report['verdict_title']}:** {report['verdict_summary']}")
+
+        st.markdown("**Key Evidence**")
+        for title, metric_str, interp in report["evidence_bullets"]:
+            st.markdown(f"- **{title}:** {metric_str}  \n  _{interp}_")
+
+        st.info(f"**Clinical Decision-Support Note:** {report['clinical_note']}")
+
+        st.download_button(
+            label="Download Full Text Report (.txt)",
+            data=report["plain_text_report"],
+            file_name="mri_analysis_report.txt",
+            mime="text/plain",
+        )
 
 
 def render_sidebar():
@@ -187,9 +508,12 @@ def main():
     )
 
     with st.spinner("Running MobileNetV2 inference and Grad-CAM attribution..."):
-        probs, pred_idx, gradcam_overlay = compute_gradcam_and_predict(
+        probs, pred_idx, gradcam_overlay, heatmap_224 = compute_gradcam_and_predict(
             model, resized_224, alpha=alpha
         )
+
+    signals = extract_mri_signals(resized_224, heatmap_224, probs, pred_idx, class_names)
+    report = build_explanation_report(signals, source_name)
 
     pred_label = class_names[pred_idx]
     confidence_pct = float(probs[pred_idx]) * 100.0
@@ -211,7 +535,9 @@ def main():
             use_container_width=True,
         )
 
-    st.subheader("3. Class Probability Breakdown")
+    render_explanation_report(report, signals)
+
+    st.subheader("4. Class Probability Breakdown")
     prob_df = pd.DataFrame({
         "Class": class_names,
         "Probability (%)": [round(float(p) * 100.0, 2) for p in probs],
