@@ -542,11 +542,6 @@ def render_sidebar(sample_files):
             step=0.05,
         )
 
-        st.divider()
-        st.caption("CSE431 Project Team")
-        for name, sid, _ in TEAM_MEMBERS:
-            st.caption(f"{name} — {sid}")
-
     sample_map = {p.name: p for p in sample_files}
     selected_sample_path = sample_map.get(st.session_state["selected_sample_name"])
     return uploaded_file, selected_sample_path, alpha
