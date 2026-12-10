@@ -511,7 +511,6 @@ def render_sidebar(sample_files):
 
     with st.sidebar:
         st.markdown("### Brain MRI Screening Tool")
-        st.caption("CSE431 — Group 08")
 
         uploaded_file = st.file_uploader(
             "Upload MRI Scan",
@@ -647,7 +646,7 @@ def render_about_tab():
         """
     )
 
-    st.subheader("Project Team (CSE431 — Fall 2026)")
+    st.subheader("Project Team")
     team_df = pd.DataFrame(
         TEAM_MEMBERS,
         columns=["Member", "Student ID", "Role"],
@@ -669,7 +668,6 @@ def main():
     uploaded_file, selected_sample_path, alpha = render_sidebar(sample_files)
 
     st.title("Brain MRI Screening Tool")
-    st.caption("CSE431 Clinical Decision Support — Group 08")
 
     tab_screening, tab_about = st.tabs(["Screening", "About the Model"])
     with tab_screening:
