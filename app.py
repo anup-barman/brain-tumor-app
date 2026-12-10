@@ -37,161 +37,97 @@ st.set_page_config(
 )
 
 
-def apply_minimal_styles(dark_mode=False):
-    """Apply readable typography, restrained spacing, and light/dark theme colors."""
-    if dark_mode:
-        p = {
-            "bg_main": "#18181B",
-            "bg_sidebar": "#1E1E22",
-            "bg_surface": "#27272A",
-            "bg_hover": "#323236",
-            "border": "#3F3F46",
-            "text_primary": "#FAFAFA",
-            "text_body": "#D4D4D8",
-            "text_muted": "#A1A1AA",
-            "accent": "#3B6EA5",
-            "accent_hover": "#2F5A8A",
-            "tumor": "#F87171",
-            "normal": "#34D399",
-            "tab_active": "#93C5FD",
-        }
-    else:
-        p = {
-            "bg_main": "#FFFFFF",
-            "bg_sidebar": "#F3F4F6",
-            "bg_surface": "#FFFFFF",
-            "bg_hover": "#F9FAFB",
-            "border": "#D1D5DB",
-            "text_primary": "#111827",
-            "text_body": "#374151",
-            "text_muted": "#4B5563",
-            "accent": "#1E3A5F",
-            "accent_hover": "#162C49",
-            "tumor": "#B91C1C",
-            "normal": "#15803D",
-            "tab_active": "#1E3A5F",
-        }
-
+def apply_minimal_styles():
+    """Apply readable typography, restrained spacing, and clean light styling."""
     st.markdown(
-        f"""
+        """
         <style>
-        #MainMenu, footer, [data-testid="stDecoration"] {{
+        #MainMenu, footer, [data-testid="stDecoration"] {
             display: none !important;
-        }}
-        header[data-testid="stHeader"] {{
+        }
+        header[data-testid="stHeader"] {
             background: transparent !important;
-        }}
-        header[data-testid="stHeader"] button,
-        header[data-testid="stHeader"] svg {{
-            color: {p['text_primary']} !important;
-            fill: {p['text_primary']} !important;
-        }}
-        html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
-            background-color: {p['bg_main']} !important;
-            color: {p['text_primary']} !important;
+        }
+        html, body, .stApp {
+            background-color: #FFFFFF;
+            color: #111827;
             font-size: 17px;
-        }}
-        .block-container {{
+        }
+        .block-container {
             padding-top: 1.5rem;
             padding-bottom: 2.5rem;
             max-width: 1120px;
-        }}
-        [data-testid="stSidebar"],
-        [data-testid="stSidebar"] > div {{
-            background-color: {p['bg_sidebar']} !important;
-            border-right: 1px solid {p['border']};
-            color: {p['text_body']} !important;
-        }}
-        h1, h1 * {{
-            color: {p['text_primary']} !important;
+        }
+        [data-testid="stSidebar"] {
+            background-color: #F3F4F6;
+            border-right: 1px solid #D1D5DB;
+        }
+        h1 {
+            color: #111827;
             font-size: 2.15rem !important;
-        }}
-        h2, h2 * {{
-            color: {p['text_primary']} !important;
+        }
+        h2 {
+            color: #111827;
             font-size: 1.55rem !important;
-        }}
-        h3, h3 * {{
-            color: {p['text_primary']} !important;
+        }
+        h3 {
+            color: #111827;
             font-size: 1.3rem !important;
-        }}
-        [data-testid="stMarkdownContainer"],
-        [data-testid="stMarkdownContainer"] p:not(.status-line),
-        [data-testid="stMarkdownContainer"] li,
-        [data-testid="stMarkdownContainer"] span:not(.status-line) {{
-            color: {p['text_body']} !important;
+        }
+        .stMarkdown p:not(.status-line), .stMarkdown li {
+            color: #374151;
             font-size: 1.08rem !important;
             line-height: 1.65 !important;
-        }}
-        [data-testid="stMarkdownContainer"] strong,
-        [data-testid="stMarkdownContainer"] b {{
-            color: {p['text_primary']} !important;
-        }}
-        [data-testid="stMarkdownContainer"] code {{
-            background-color: {p['bg_surface']} !important;
-            color: {p['text_primary']} !important;
-            border: 1px solid {p['border']} !important;
-            padding: 0.1rem 0.35rem !important;
-            border-radius: 4px !important;
-        }}
-        [data-testid="stCaptionContainer"],
-        [data-testid="stCaptionContainer"] p,
-        [data-testid="stCaptionContainer"] span {{
-            color: {p['text_muted']} !important;
+        }
+        [data-testid="stCaptionContainer"] p {
+            color: #4B5563;
             font-size: 0.95rem !important;
             line-height: 1.5 !important;
-        }}
-        [data-testid="stWidgetLabel"],
-        [data-testid="stWidgetLabel"] p,
-        [data-testid="stWidgetLabel"] span,
-        [data-testid="stCheckbox"] label p {{
-            color: {p['text_primary']} !important;
+        }
+        [data-testid="stWidgetLabel"] p {
             font-size: 1rem !important;
             font-weight: 500 !important;
-        }}
-        [data-testid="stTabs"] [role="tablist"] {{
-            border-bottom: 1px solid {p['border']};
-        }}
-        [data-testid="stTabs"] [role="tab"] p {{
-            color: {p['text_muted']} !important;
+        }
+        [data-testid="stTabs"] [role="tab"] p {
             font-size: 1.08rem !important;
             font-weight: 600 !important;
-        }}
-        [data-testid="stTabs"] [role="tab"][aria-selected="true"] p {{
-            color: {p['tab_active']} !important;
-        }}
-        [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{
-            border-bottom-color: {p['tab_active']} !important;
-        }}
-        [data-testid="stBaseButton-secondary"] {{
+        }
+        .stDownloadButton button,
+        [data-testid="stBaseButton-primary"] {
+            background-color: #1E3A5F !important;
+            color: #FFFFFF !important;
+            border: 1px solid #1E3A5F !important;
             border-radius: 4px !important;
-            border: 1px solid {p['border']} !important;
-            background-color: {p['bg_surface']} !important;
-            color: {p['text_primary']} !important;
-        }}
-        [data-testid="stBaseButton-secondary"] p,
-        [data-testid="stBaseButton-secondary"] span {{
-            color: {p['text_primary']} !important;
+            font-weight: 500 !important;
+            white-space: nowrap !important;
+        }
+        .stDownloadButton button *,
+        [data-testid="stBaseButton-primary"] * {
+            color: #FFFFFF !important;
             font-size: 1rem !important;
-        }}
-        [data-testid="stBaseButton-secondary"]:hover {{
-            background-color: {p['bg_hover']} !important;
-        }}
-        [data-testid="stFileUploader"],
-        [data-testid="stFileUploader"] section,
-        [data-testid="stFileUploaderFile"],
-        [data-testid="stFileUploaderFile"] * {{
-            color: {p['text_body']} !important;
-        }}
-        [data-testid="stFileUploaderDropzone"] {{
+        }
+        .stDownloadButton button:hover,
+        [data-testid="stBaseButton-primary"]:hover {
+            background-color: #162C49 !important;
+            border-color: #162C49 !important;
+            color: #FFFFFF !important;
+        }
+        [data-testid="stBaseButton-secondary"] {
+            border-radius: 4px !important;
+            border: 1px solid #D1D5DB !important;
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
+        }
+        [data-testid="stBaseButton-secondary"] p {
+            font-size: 1rem !important;
+        }
+        [data-testid="stFileUploaderDropzone"] {
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
             text-align: center !important;
-            background-color: {p['bg_surface']} !important;
-            border: 1px dashed {p['border']} !important;
-            color: {p['text_body']} !important;
-        }}
-        [data-testid="stFileUploaderDropzoneInstructions"] {{
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] {
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
@@ -199,165 +135,63 @@ def apply_minimal_styles(dark_mode=False):
             text-align: center !important;
             margin-right: 0 !important;
             width: 100% !important;
-        }}
-        [data-testid="stFileUploaderDropzoneInstructions"] > div {{
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] > div {
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
             text-align: center !important;
             width: 100% !important;
-        }}
+        }
         [data-testid="stFileUploaderDropzoneInstructions"] span,
-        [data-testid="stFileUploaderDropzoneInstructions"] small {{
+        [data-testid="stFileUploaderDropzoneInstructions"] small {
             text-align: center !important;
             width: 100% !important;
             display: block !important;
-            color: {p['text_body']} !important;
-        }}
-        [data-testid="stFileUploaderDropzoneInstructions"] span {{
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] span {
             font-size: 0.95rem !important;
-        }}
-        [data-testid="stFileUploaderDropzoneInstructions"] small {{
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] small {
             font-size: 0.85rem !important;
-            color: {p['text_muted']} !important;
-        }}
-        [data-testid="stFileUploaderDropzone"] button {{
+        }
+        [data-testid="stFileUploaderDropzone"] button {
             margin: 0.5rem auto 0 auto !important;
             display: block !important;
-            background-color: {p['bg_main']} !important;
-            color: {p['text_primary']} !important;
-            border: 1px solid {p['border']} !important;
             font-size: 0.95rem !important;
-        }}
-        [data-testid="stFileUploaderDropzone"] button * {{
-            color: {p['text_primary']} !important;
-        }}
-        [data-testid="stExpander"] {{
-            background-color: {p['bg_surface']} !important;
-            border: 1px solid {p['border']} !important;
-            border-radius: 4px !important;
-        }}
-        [data-testid="stExpander"] summary,
-        [data-testid="stExpander"] summary * {{
-            color: {p['text_primary']} !important;
-            font-size: 1.05rem !important;
-            font-weight: 500 !important;
-        }}
-        [data-testid="stExpanderDetails"] p,
-        [data-testid="stExpanderDetails"] li {{
-            color: {p['text_body']} !important;
-        }}
-        [data-testid="stFileUploader"] svg,
-        [data-testid="stExpander"] svg,
-        [data-testid="stSidebar"] svg {{
-            color: {p['text_body']} !important;
-            fill: {p['text_body']} !important;
-        }}
-        [data-testid="stSliderTickBarMin"],
-        [data-testid="stSliderTickBarMax"],
-        [data-testid="stSliderThumbValue"],
-        [data-testid="stTickBarMin"],
-        [data-testid="stTickBarMax"],
-        [data-testid="stThumbValue"] {{
-            color: {p['text_body']} !important;
-            font-size: 0.92rem !important;
-        }}
-        .prob-bar-row {{
-            margin-top: 0.65rem;
-        }}
-        .prob-bar-header {{
-            display: flex;
-            justify-content: space-between;
-            font-size: 1rem;
-            color: {p['text_body']};
-            margin-bottom: 0.25rem;
-        }}
-        .prob-bar-track {{
-            width: 100%;
-            height: 10px;
-            background-color: {p['bg_main']};
-            border: 1px solid {p['border']};
+        }
+        [data-testid="stExpander"] {
+            border: 1px solid #D1D5DB;
             border-radius: 4px;
-            overflow: hidden;
-        }}
-        .prob-bar-fill {{
-            height: 100%;
-            background-color: {p['accent']};
-        }}
-        [data-testid="stTable"],
-        [data-testid="stTable"] table,
-        [data-testid="stTable"] td,
-        [data-testid="stTable"] td *,
-        .stMarkdown table,
-        .stMarkdown td {{
-            background-color: {p['bg_surface']} !important;
-            color: {p['text_body']} !important;
-            border-color: {p['border']} !important;
-            font-size: 1rem !important;
-        }}
-        [data-testid="stTable"] th,
-        [data-testid="stTable"] th *,
-        .stMarkdown th {{
-            background-color: {p['bg_surface']} !important;
-            color: {p['text_primary']} !important;
-            border-color: {p['border']} !important;
-            font-weight: 600 !important;
-            font-size: 1rem !important;
-        }}
-        [data-testid="stAlert"],
-        [data-testid="stAlertContainer"],
-        div[role="alert"] {{
-            background-color: {p['bg_surface']} !important;
-            border: 1px solid {p['border']} !important;
-            color: {p['text_body']} !important;
-        }}
-        [data-testid="stAlert"] *,
-        [data-testid="stAlertContainer"] *,
-        div[role="alert"] * {{
-            color: {p['text_body']} !important;
+        }
+        [data-testid="stExpander"] summary p {
             font-size: 1.05rem !important;
-        }}
-        [data-testid="stSpinner"] *,
-        [data-testid="stImageCaption"],
-        [data-testid="stImageCaption"] * {{
-            color: {p['text_muted']} !important;
-            font-size: 0.98rem !important;
-        }}
-        hr {{
-            border-color: {p['border']} !important;
-        }}
-        .stDownloadButton button,
-        [data-testid="stBaseButton-primary"] {{
-            background-color: {p['accent']} !important;
-            color: #FFFFFF !important;
-            border: 1px solid {p['accent']} !important;
-            border-radius: 4px !important;
             font-weight: 500 !important;
-            white-space: nowrap !important;
-        }}
-        .stDownloadButton button *,
-        [data-testid="stBaseButton-primary"] * {{
-            color: #FFFFFF !important;
+        }
+        [data-testid="stTable"] td,
+        [data-testid="stTable"] th,
+        .stMarkdown td,
+        .stMarkdown th {
             font-size: 1rem !important;
-        }}
-        .stDownloadButton button:hover,
-        [data-testid="stBaseButton-primary"]:hover {{
-            background-color: {p['accent_hover']} !important;
-            border-color: {p['accent_hover']} !important;
-            color: #FFFFFF !important;
-        }}
-        p.status-line {{
+        }
+        [data-testid="stAlert"] p {
+            font-size: 1.05rem !important;
+        }
+        [data-testid="stImageCaption"] p {
+            font-size: 0.98rem !important;
+        }
+        p.status-line {
             font-size: 1.4rem !important;
             font-weight: 600;
             margin: 0;
             line-height: 1.4;
-        }}
-        p.status-line.status-tumor {{
-            color: {p['tumor']} !important;
-        }}
-        p.status-line.status-normal {{
-            color: {p['normal']} !important;
-        }}
+        }
+        p.status-line.status-tumor {
+            color: #B91C1C !important;
+        }
+        p.status-line.status-normal {
+            color: #15803D !important;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -806,11 +640,6 @@ def _on_upload_change():
     st.session_state["input_mode"] = "upload"
 
 
-def _toggle_dark_mode():
-    """Toggle between light and dark themes."""
-    st.session_state["dark_mode"] = not st.session_state.get("dark_mode", False)
-
-
 def render_sidebar(sample_files):
     """Render strictly functional input controls in a single rerun pass."""
     if "selected_sample_name" not in st.session_state:
@@ -937,14 +766,11 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
     with st.expander("Technical Details", expanded=False):
         for label, value in report["technical_items"]:
             st.markdown(f"- **{label}:** {value}")
-        bars_html = "".join(
-            f'<div class="prob-bar-row">'
-            f'<div class="prob-bar-header"><span>{html.escape(cls)}</span><span>{pct:.2f}%</span></div>'
-            f'<div class="prob-bar-track"><div class="prob-bar-fill" style="width:{min(max(pct, 0.0), 100.0):.2f}%;"></div></div>'
-            f"</div>"
-            for cls, pct in signals["class_probs"]
-        )
-        st.markdown(bars_html, unsafe_allow_html=True)
+        prob_df = pd.DataFrame({
+            "Class": [cls for cls, _ in signals["class_probs"]],
+            "Probability (%)": [round(pct, 2) for _, pct in signals["class_probs"]],
+        }).set_index("Class")
+        st.bar_chart(prob_df)
 
 
 def render_about_tab():
@@ -978,10 +804,7 @@ def render_about_tab():
 
 
 def main():
-    if "dark_mode" not in st.session_state:
-        st.session_state["dark_mode"] = False
-
-    apply_minimal_styles(dark_mode=st.session_state["dark_mode"])
+    apply_minimal_styles()
 
     if not MODEL_PATH.exists() or not ENCODER_PATH.exists():
         st.error("Model or label encoder file is missing from the app directory.")
@@ -993,17 +816,7 @@ def main():
 
     uploaded_file, selected_sample_path, alpha = render_sidebar(sample_files)
 
-    header_left, header_right = st.columns([4, 1], vertical_alignment="center")
-    with header_left:
-        st.title("Brain MRI Screening Tool")
-    with header_right:
-        st.button(
-            "Light mode" if st.session_state["dark_mode"] else "Dark mode",
-            key="dark_mode_btn",
-            type="secondary",
-            use_container_width=True,
-            on_click=_toggle_dark_mode,
-        )
+    st.title("Brain MRI Screening Tool")
 
     tab_screening, tab_about = st.tabs(["Screening", "About the Model"])
     with tab_screening:
