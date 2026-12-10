@@ -251,9 +251,13 @@ def load_inference_assets():
             method="bilinear",
         )[0, :, :, 0]
 
-        # Blend 7x7 semantic region with 14x14 HiResCAM detail for a smooth, coherent focus area
-        fused = 0.55 * last_up + 0.45 * (mid_map * tf.sqrt(last_up + 1e-6))
-        heatmap = fused / (tf.math.reduce_max(fused) + 1e-8)
+        # Blend 7x7 semantic region (primary) with 14x14 HiResCAM detail (subtle refinement)
+        fused = 0.80 * last_up + 0.20 * (mid_map * tf.sqrt(last_up + 1e-6))
+        # Normalize by the 6th-largest cell so one outlier spike does not dim the rest of the tumor
+        flat = tf.reshape(fused, [-1])
+        top_k_vals = tf.math.top_k(flat, k=tf.minimum(6, tf.size(flat))).values
+        scale = tf.maximum(top_k_vals[-1], 1e-8)
+        heatmap = tf.clip_by_value(fused / scale, 0.0, 1.0)
         return predictions[0], pred_idx, heatmap
 
     return gradcam_step, encoder
@@ -747,8 +751,8 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
             image_hash, resized_224, gradcam_step, class_names
         )
 
-    # Mask out weak background activations (<0.15) while keeping a smooth regional highlight
-    focus_weight = np.clip((hm_resized - 0.15) / 0.50, 0.0, 1.0)[..., None]
+    # Keep inactive brain (<0.25) transparent while giving active regions (>=0.60) full opacity
+    focus_weight = np.clip((hm_resized - 0.25) / 0.35, 0.0, 1.0)[..., None]
     pixel_alpha = alpha * focus_weight
     gradcam_overlay = np.uint8(
         np.clip(resized_224 * (1.0 - pixel_alpha) + jet_rgb * pixel_alpha, 0, 255)
