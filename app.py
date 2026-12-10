@@ -95,6 +95,21 @@ def apply_minimal_styles():
             background-color: #FFFFFF !important;
             color: #111827 !important;
         }
+        [data-testid="stFileUploaderDropzone"] {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            text-align: center !important;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] {
+            align-items: center !important;
+            text-align: center !important;
+            margin-right: 0 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] button {
+            margin: 0.5rem auto 0 auto !important;
+            display: block !important;
+        }
         [data-testid="stExpander"] {
             border: 1px solid #D1D5DB;
             border-radius: 4px;
