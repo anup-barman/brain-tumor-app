@@ -1,3 +1,4 @@
+import hashlib
 import html
 from pathlib import Path
 import joblib
@@ -151,10 +152,33 @@ def apply_minimal_styles():
 
 @st.cache_resource
 def load_inference_assets():
-    """Load the fine-tuned MobileNetV2 model and label encoder once per session."""
+    """Load the MobileNetV2 model, compiled Grad-CAM runner, and label encoder once."""
     model = tf.keras.models.load_model(MODEL_PATH)
     encoder = joblib.load(ENCODER_PATH)
-    return model, encoder
+    last_conv_name = find_last_conv_layer_name(model)
+    grad_model = tf.keras.models.Model(
+        inputs=model.inputs,
+        outputs=[model.get_layer(last_conv_name).output, model.output],
+    )
+
+    @tf.function(
+        input_signature=[
+            tf.TensorSpec(shape=(1, 224, 224, 3), dtype=tf.float32),
+        ]
+    )
+    def gradcam_step(img_tensor):
+        with tf.GradientTape() as tape:
+            conv_outputs, predictions = grad_model([img_tensor], training=False)
+            pred_idx = tf.argmax(predictions[0])
+            class_channel = tf.gather(predictions[0], pred_idx)
+
+        grads = tape.gradient(class_channel, conv_outputs)
+        pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
+        heatmap = tf.squeeze(conv_outputs[0] @ pooled_grads[..., tf.newaxis])
+        heatmap = tf.maximum(heatmap, 0) / (tf.math.reduce_max(heatmap) + 1e-8)
+        return predictions[0], pred_idx, heatmap
+
+    return gradcam_step, encoder
 
 
 def find_last_conv_layer_name(model):
@@ -168,27 +192,14 @@ def find_last_conv_layer_name(model):
     raise ValueError("No 4D convolutional feature layer found in model.")
 
 
-def compute_gradcam_and_predict(model, img_rgb_224, alpha=0.45):
-    """Run MobileNetV2 prediction and compute Grad-CAM heatmap overlay."""
-    img_batch = img_rgb_224.astype(np.float32)[None, ...]
-    last_conv_name = find_last_conv_layer_name(model)
-    grad_model = tf.keras.models.Model(
-        inputs=model.inputs,
-        outputs=[model.get_layer(last_conv_name).output, model.output],
-    )
-
-    with tf.GradientTape() as tape:
-        conv_outputs, predictions = grad_model([img_batch], training=False)
-        pred_idx = int(tf.argmax(predictions[0]).numpy())
-        class_channel = predictions[:, pred_idx]
-
-    grads = tape.gradient(class_channel, conv_outputs)
-    pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
-    conv_map = conv_outputs[0]
-    heatmap = conv_map @ pooled_grads[..., tf.newaxis]
-    heatmap = tf.squeeze(heatmap)
-    heatmap = tf.maximum(heatmap, 0) / (tf.math.reduce_max(heatmap) + 1e-8)
-    heatmap_np = heatmap.numpy()
+@st.cache_data(show_spinner=False, max_entries=24)
+def analyze_mri_cached(image_hash, _img_rgb_224, _gradcam_step, class_names):
+    """Run MobileNetV2, Grad-CAM, and signal extraction once per unique image hash."""
+    img_batch = tf.convert_to_tensor(_img_rgb_224.astype(np.float32)[None, ...])
+    preds_t, pred_idx_t, heatmap_t = _gradcam_step(img_batch)
+    probs = preds_t.numpy()
+    pred_idx = int(pred_idx_t.numpy())
+    heatmap_np = heatmap_t.numpy()
 
     hm_uint8 = np.uint8(255 * heatmap_np)
     hm_resized = np.asarray(
@@ -197,9 +208,8 @@ def compute_gradcam_and_predict(model, img_rgb_224, alpha=0.45):
 
     jet_cmap = matplotlib.colormaps["jet"]
     jet_rgb = np.uint8(jet_cmap(hm_resized)[:, :, :3] * 255)
-    overlay = np.uint8(np.clip(img_rgb_224 * (1.0 - alpha) + jet_rgb * alpha, 0, 255))
-
-    return predictions[0].numpy(), pred_idx, overlay, hm_resized
+    signals = extract_mri_signals(_img_rgb_224, hm_resized, probs, pred_idx, class_names)
+    return jet_rgb, signals
 
 
 def compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0):
@@ -252,15 +262,22 @@ def compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0):
     strong = nms >= high_thresh
     weak = (nms >= low_thresh) & (~strong)
     edges = strong.copy()
-    stack = list(zip(*np.nonzero(strong)))
-    while stack:
-        r, c = stack.pop()
-        for dr in (-1, 0, 1):
-            for dc in (-1, 0, 1):
-                nr, nc = r + dr, c + dc
-                if 0 <= nr < h and 0 <= nc < w and weak[nr, nc] and not edges[nr, nc]:
-                    edges[nr, nc] = True
-                    stack.append((nr, nc))
+    while True:
+        ep = np.pad(edges, 1, mode="constant")
+        neighbor_hit = (
+            ep[:-2, :-2]
+            | ep[:-2, 1:-1]
+            | ep[:-2, 2:]
+            | ep[1:-1, :-2]
+            | ep[1:-1, 2:]
+            | ep[2:, :-2]
+            | ep[2:, 1:-1]
+            | ep[2:, 2:]
+        )
+        promoted = weak & neighbor_hit & (~edges)
+        if not np.any(promoted):
+            break
+        edges |= promoted
     return edges
 
 
@@ -536,10 +553,23 @@ def build_explanation_report(signals, source_name):
     }
 
 
+def _select_sample(sample_name):
+    """Switch active input to the clicked preloaded sample scan."""
+    st.session_state["selected_sample_name"] = sample_name
+    st.session_state["input_mode"] = "sample"
+
+
+def _on_upload_change():
+    """Switch active input to the uploaded file when the uploader changes."""
+    st.session_state["input_mode"] = "upload"
+
+
 def render_sidebar(sample_files):
-    """Render strictly functional input controls and team member list."""
+    """Render strictly functional input controls in a single rerun pass."""
     if "selected_sample_name" not in st.session_state:
         st.session_state["selected_sample_name"] = None
+    if "input_mode" not in st.session_state:
+        st.session_state["input_mode"] = "sample"
 
     with st.sidebar:
         st.markdown("### Brain MRI Screening Tool")
@@ -547,23 +577,28 @@ def render_sidebar(sample_files):
         uploaded_file = st.file_uploader(
             "Upload MRI Scan",
             type=["jpg", "jpeg", "png", "tif", "tiff"],
+            on_change=_on_upload_change,
+        )
+
+        sample_active = (
+            st.session_state["input_mode"] == "sample" or uploaded_file is None
         )
 
         st.caption("Or load a sample scan")
         for p in sample_files:
             label = SAMPLE_DESCRIPTIONS.get(p.name, p.name)
             is_active = (
-                st.session_state["selected_sample_name"] == p.name
-                and uploaded_file is None
+                sample_active
+                and st.session_state["selected_sample_name"] == p.name
             )
-            if st.button(
+            st.button(
                 label,
                 key=f"sample_btn_{p.name}",
                 type="primary" if is_active else "secondary",
                 use_container_width=True,
-            ):
-                st.session_state["selected_sample_name"] = p.name
-                st.rerun()
+                on_click=_select_sample,
+                args=(p.name,),
+            )
 
         alpha = st.slider(
             "Highlight opacity",
@@ -575,11 +610,14 @@ def render_sidebar(sample_files):
 
     sample_map = {p.name: p for p in sample_files}
     selected_sample_path = sample_map.get(st.session_state["selected_sample_name"])
-    return uploaded_file, selected_sample_path, alpha
+    use_upload = uploaded_file is not None and (
+        st.session_state["input_mode"] == "upload" or selected_sample_path is None
+    )
+    return (uploaded_file if use_upload else None), selected_sample_path, alpha
 
 
-def render_screening_tab(model, class_names, uploaded_file, selected_sample_path, alpha):
-    """Render Screening tab with side-by-side scans, plain clinical summary, and technical expander."""
+def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_sample_path, alpha):
+    """Render Screening tab with cached per-image analysis and instant alpha blending."""
     active_image = None
     source_name = None
 
@@ -598,13 +636,16 @@ def render_screening_tab(model, class_names, uploaded_file, selected_sample_path
         active_image.resize((224, 224), Image.Resampling.BILINEAR),
         dtype=np.uint8,
     )
+    image_hash = hashlib.sha256(resized_224.tobytes()).hexdigest()
 
     with st.spinner("Running screening and generating summary..."):
-        probs, pred_idx, gradcam_overlay, heatmap_224 = compute_gradcam_and_predict(
-            model, resized_224, alpha=alpha
+        jet_rgb, signals = analyze_mri_cached(
+            image_hash, resized_224, gradcam_step, class_names
         )
 
-    signals = extract_mri_signals(resized_224, heatmap_224, probs, pred_idx, class_names)
+    gradcam_overlay = np.uint8(
+        np.clip(resized_224 * (1.0 - alpha) + jet_rgb * alpha, 0, 255)
+    )
     report = build_explanation_report(signals, source_name)
 
     # 1. Top row: plain status line + download button
@@ -693,7 +734,7 @@ def main():
         st.error("Model or label encoder file is missing from the app directory.")
         st.stop()
 
-    model, label_encoder = load_inference_assets()
+    gradcam_step, label_encoder = load_inference_assets()
     class_names = list(label_encoder.classes_)
     sample_files = sorted(SAMPLE_DIR.glob("*.png")) if SAMPLE_DIR.exists() else []
 
@@ -703,7 +744,7 @@ def main():
 
     tab_screening, tab_about = st.tabs(["Screening", "About the Model"])
     with tab_screening:
-        render_screening_tab(model, class_names, uploaded_file, selected_sample_path, alpha)
+        render_screening_tab(gradcam_step, class_names, uploaded_file, selected_sample_path, alpha)
     with tab_about:
         render_about_tab()
 
