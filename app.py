@@ -63,14 +63,28 @@ def apply_minimal_styles():
             background-color: #EEF2F6;
             border-right: 1px solid #CBD5E1;
         }
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="stSidebarHeader"] [data-testid="stSidebarCollapseButton"],
+        [data-testid="stSidebarHeader"] button {
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
         [data-testid="collapsedControl"],
         [data-testid="stSidebarCollapseButton"] button,
         [data-testid="stExpandSidebarButton"] button {
+            opacity: 1 !important;
+            visibility: visible !important;
             background-color: #FFFFFF !important;
             color: #1E3A5F !important;
             border: 1px solid #CBD5E1 !important;
             border-radius: 6px !important;
             box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+        }
+        [data-testid="collapsedControl"] svg,
+        [data-testid="stSidebarCollapseButton"] button svg,
+        [data-testid="stExpandSidebarButton"] button svg {
+            color: #1E3A5F !important;
+            fill: currentColor !important;
         }
         [data-testid="collapsedControl"]:hover,
         [data-testid="stSidebarCollapseButton"] button:hover,
@@ -164,6 +178,32 @@ def apply_minimal_styles():
         [data-testid="stBaseButton-secondary"]:hover {
             background-color: #E2E8F0 !important;
             border-color: #1E3A5F !important;
+        }
+        [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"],
+        [data-testid="stFileUploaderDropzone"] button {
+            background-color: #1E3A5F !important;
+            color: #FFFFFF !important;
+            border: 1px solid #1E3A5F !important;
+            border-radius: 6px !important;
+            padding: 0.6rem 1.1rem !important;
+            min-height: 44px !important;
+            font-weight: 600 !important;
+            margin: 0.6rem auto 0 auto !important;
+            display: block !important;
+        }
+        [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"] *,
+        [data-testid="stFileUploaderDropzone"] button *,
+        [data-testid="stFileUploaderDropzone"] button p,
+        [data-testid="stFileUploaderDropzone"] button span {
+            color: #FFFFFF !important;
+            font-size: 1rem !important;
+            font-weight: 600 !important;
+        }
+        [data-testid="stFileUploaderDropzone"] [data-testid="stBaseButton-secondary"]:hover,
+        [data-testid="stFileUploaderDropzone"] button:hover {
+            background-color: #152A45 !important;
+            border-color: #152A45 !important;
+            color: #FFFFFF !important;
         }
         button:focus-visible,
         [role="tab"]:focus-visible {
