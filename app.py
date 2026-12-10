@@ -41,19 +41,19 @@ def apply_minimal_styles(dark_mode=False):
     """Apply readable typography, restrained spacing, and light/dark theme colors."""
     if dark_mode:
         p = {
-            "bg_main": "#0F172A",
-            "bg_sidebar": "#1E293B",
-            "bg_surface": "#1E293B",
-            "bg_hover": "#334155",
-            "border": "#334155",
-            "text_primary": "#F8FAFC",
-            "text_body": "#E2E8F0",
-            "text_muted": "#94A3B8",
-            "accent": "#2563EB",
-            "accent_hover": "#1D4ED8",
+            "bg_main": "#18181B",
+            "bg_sidebar": "#1E1E22",
+            "bg_surface": "#27272A",
+            "bg_hover": "#323236",
+            "border": "#3F3F46",
+            "text_primary": "#FAFAFA",
+            "text_body": "#D4D4D8",
+            "text_muted": "#A1A1AA",
+            "accent": "#3B6EA5",
+            "accent_hover": "#2F5A8A",
             "tumor": "#F87171",
-            "normal": "#4ADE80",
-            "tab_active": "#60A5FA",
+            "normal": "#34D399",
+            "tab_active": "#93C5FD",
         }
     else:
         p = {
@@ -245,6 +245,40 @@ def apply_minimal_styles(dark_mode=False):
             color: {p['text_primary']} !important;
             font-size: 1.05rem !important;
             font-weight: 500 !important;
+        }}
+        [data-testid="stFileUploader"] svg,
+        [data-testid="stExpander"] svg,
+        [data-testid="stSidebar"] svg {{
+            color: {p['text_body']} !important;
+            fill: {p['text_body']} !important;
+        }}
+        [data-testid="stTickBarMin"],
+        [data-testid="stTickBarMax"],
+        [data-testid="stThumbValue"] {{
+            color: {p['text_body']} !important;
+            font-size: 0.9rem !important;
+        }}
+        .prob-bar-row {{
+            margin-top: 0.65rem;
+        }}
+        .prob-bar-header {{
+            display: flex;
+            justify-content: space-between;
+            font-size: 1rem;
+            color: {p['text_body']};
+            margin-bottom: 0.25rem;
+        }}
+        .prob-bar-track {{
+            width: 100%;
+            height: 10px;
+            background-color: {p['bg_main']};
+            border: 1px solid {p['border']};
+            border-radius: 4px;
+            overflow: hidden;
+        }}
+        .prob-bar-fill {{
+            height: 100%;
+            background-color: {p['accent']};
         }}
         [data-testid="stTable"] table,
         [data-testid="stTable"] th,
@@ -738,6 +772,11 @@ def _on_upload_change():
     st.session_state["input_mode"] = "upload"
 
 
+def _toggle_dark_mode():
+    """Toggle between light and dark themes."""
+    st.session_state["dark_mode"] = not st.session_state.get("dark_mode", False)
+
+
 def render_sidebar(sample_files):
     """Render strictly functional input controls in a single rerun pass."""
     if "selected_sample_name" not in st.session_state:
@@ -747,7 +786,6 @@ def render_sidebar(sample_files):
 
     with st.sidebar:
         st.markdown("### Brain MRI Screening Tool")
-        dark_mode = st.toggle("Dark mode", value=False, key="dark_mode")
 
         uploaded_file = st.file_uploader(
             "Upload MRI Scan",
@@ -788,7 +826,7 @@ def render_sidebar(sample_files):
     use_upload = uploaded_file is not None and (
         st.session_state["input_mode"] == "upload" or selected_sample_path is None
     )
-    return (uploaded_file if use_upload else None), selected_sample_path, alpha, dark_mode
+    return (uploaded_file if use_upload else None), selected_sample_path, alpha
 
 
 def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_sample_path, alpha):
@@ -865,11 +903,14 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
     with st.expander("Technical Details", expanded=False):
         for label, value in report["technical_items"]:
             st.markdown(f"- **{label}:** {value}")
-        prob_df = pd.DataFrame({
-            "Class": [cls for cls, _ in signals["class_probs"]],
-            "Probability (%)": [round(pct, 2) for _, pct in signals["class_probs"]],
-        }).set_index("Class")
-        st.bar_chart(prob_df)
+        bars_html = "".join(
+            f'<div class="prob-bar-row">'
+            f'<div class="prob-bar-header"><span>{html.escape(cls)}</span><span>{pct:.2f}%</span></div>'
+            f'<div class="prob-bar-track"><div class="prob-bar-fill" style="width:{min(max(pct, 0.0), 100.0):.2f}%;"></div></div>'
+            f"</div>"
+            for cls, pct in signals["class_probs"]
+        )
+        st.markdown(bars_html, unsafe_allow_html=True)
 
 
 def render_about_tab():
@@ -903,6 +944,11 @@ def render_about_tab():
 
 
 def main():
+    if "dark_mode" not in st.session_state:
+        st.session_state["dark_mode"] = False
+
+    apply_minimal_styles(dark_mode=st.session_state["dark_mode"])
+
     if not MODEL_PATH.exists() or not ENCODER_PATH.exists():
         st.error("Model or label encoder file is missing from the app directory.")
         st.stop()
@@ -911,10 +957,19 @@ def main():
     class_names = list(label_encoder.classes_)
     sample_files = sorted(SAMPLE_DIR.glob("*.png")) if SAMPLE_DIR.exists() else []
 
-    uploaded_file, selected_sample_path, alpha, dark_mode = render_sidebar(sample_files)
-    apply_minimal_styles(dark_mode=dark_mode)
+    uploaded_file, selected_sample_path, alpha = render_sidebar(sample_files)
 
-    st.title("Brain MRI Screening Tool")
+    header_left, header_right = st.columns([4, 1], vertical_alignment="center")
+    with header_left:
+        st.title("Brain MRI Screening Tool")
+    with header_right:
+        st.button(
+            "Light mode" if st.session_state["dark_mode"] else "Dark mode",
+            key="dark_mode_btn",
+            type="secondary",
+            use_container_width=True,
+            on_click=_toggle_dark_mode,
+        )
 
     tab_screening, tab_about = st.tabs(["Screening", "About the Model"])
     with tab_screening:
