@@ -821,9 +821,9 @@ def render_about_tab():
         """
 | Metric | Held-Out Test Score |
 | :--- | :--- |
-| Test Accuracy | 97.70% |
-| Macro F1 | 97.67% |
-| ROC-AUC | 99.76% |
+| Test Accuracy | 98.36% |
+| Macro F1 | 98.33% |
+| ROC-AUC | 99.92% |
 | Test Set Size | 609 scans |
         """
     )

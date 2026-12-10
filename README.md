@@ -41,12 +41,12 @@ The model powering this app was developed and validated across three reproducibl
 
 | Metric | Test Set Score |
 | :--- | :---: |
-| **Test Accuracy** | **97.70%** |
-| **Test ROC-AUC** | **0.9976** |
-| **Macro F1** | **0.9767** |
-| **Macro Recall** | **0.9793** |
+| **Test Accuracy** | **98.36%** |
+| **Test ROC-AUC** | **0.9992** |
+| **Macro F1** | **98.33%** |
+| **Macro Recall** | **98.51%** |
 
-*Note: Tuned SVM (RBF) achieved `98.19%` test accuracy on tabular features; MobileNetV2 was selected for deployment because it achieved the highest ROC-AUC (`0.9976`) and supports direct spatial Grad-CAM interpretability on MRI images.*
+*Note: Tuned SVM (RBF) achieved `98.19%` test accuracy on tabular features; MobileNetV2 was selected for deployment because it achieved the highest overall test accuracy (`98.36%`) and ROC-AUC (`0.9992`), and supports direct spatial Grad-CAM interpretability on MRI images.*
 
 ---
 
