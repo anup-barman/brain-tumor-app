@@ -60,8 +60,23 @@ def apply_minimal_styles():
             max-width: 1120px;
         }
         [data-testid="stSidebar"] {
-            background-color: #F3F4F6;
-            border-right: 1px solid #D1D5DB;
+            background-color: #EEF2F6;
+            border-right: 1px solid #CBD5E1;
+        }
+        [data-testid="collapsedControl"],
+        [data-testid="stSidebarCollapseButton"] button,
+        [data-testid="stExpandSidebarButton"] button {
+            background-color: #FFFFFF !important;
+            color: #1E3A5F !important;
+            border: 1px solid #CBD5E1 !important;
+            border-radius: 6px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
+        }
+        [data-testid="collapsedControl"]:hover,
+        [data-testid="stSidebarCollapseButton"] button:hover,
+        [data-testid="stExpandSidebarButton"] button:hover {
+            background-color: #E2E8F0 !important;
+            border-color: #64748B !important;
         }
         h1 {
             color: #111827;
@@ -86,47 +101,84 @@ def apply_minimal_styles():
             line-height: 1.5 !important;
         }
         [data-testid="stWidgetLabel"] p {
+            color: #111827 !important;
             font-size: 1rem !important;
-            font-weight: 500 !important;
+            font-weight: 600 !important;
+        }
+        [data-testid="stTabs"] [role="tab"] {
+            padding: 0.6rem 1rem !important;
+            border-bottom: 2px solid transparent !important;
         }
         [data-testid="stTabs"] [role="tab"] p {
+            color: #475569 !important;
             font-size: 1.08rem !important;
             font-weight: 600 !important;
         }
+        [data-testid="stTabs"] [role="tab"][aria-selected="true"] {
+            border-bottom: 3px solid #1E3A5F !important;
+        }
+        [data-testid="stTabs"] [role="tab"][aria-selected="true"] p {
+            color: #1E3A5F !important;
+            font-weight: 700 !important;
+        }
         .stDownloadButton button,
-        [data-testid="stBaseButton-primary"] {
+        [data-testid="stBaseButton-primary"],
+        [data-testid="stFileUploaderDropzone"] button {
             background-color: #1E3A5F !important;
             color: #FFFFFF !important;
             border: 1px solid #1E3A5F !important;
-            border-radius: 4px !important;
-            font-weight: 500 !important;
+            border-radius: 6px !important;
+            padding: 0.6rem 1.1rem !important;
+            min-height: 44px !important;
+            font-weight: 600 !important;
             white-space: nowrap !important;
         }
         .stDownloadButton button *,
-        [data-testid="stBaseButton-primary"] * {
+        [data-testid="stBaseButton-primary"] *,
+        [data-testid="stFileUploaderDropzone"] button * {
             color: #FFFFFF !important;
             font-size: 1rem !important;
+            font-weight: 600 !important;
         }
         .stDownloadButton button:hover,
-        [data-testid="stBaseButton-primary"]:hover {
-            background-color: #162C49 !important;
-            border-color: #162C49 !important;
+        [data-testid="stBaseButton-primary"]:hover,
+        [data-testid="stFileUploaderDropzone"] button:hover {
+            background-color: #152A45 !important;
+            border-color: #152A45 !important;
             color: #FFFFFF !important;
         }
         [data-testid="stBaseButton-secondary"] {
-            border-radius: 4px !important;
-            border: 1px solid #D1D5DB !important;
+            border-radius: 6px !important;
+            border: 1px solid #94A3B8 !important;
             background-color: #FFFFFF !important;
             color: #111827 !important;
+            padding: 0.55rem 0.9rem !important;
+            min-height: 44px !important;
+            font-weight: 500 !important;
         }
         [data-testid="stBaseButton-secondary"] p {
+            color: #111827 !important;
             font-size: 1rem !important;
+            font-weight: 500 !important;
+        }
+        [data-testid="stBaseButton-secondary"]:hover {
+            background-color: #E2E8F0 !important;
+            border-color: #1E3A5F !important;
+        }
+        button:focus-visible,
+        [role="tab"]:focus-visible {
+            outline: 2px solid #1E3A5F !important;
+            outline-offset: 2px !important;
         }
         [data-testid="stFileUploaderDropzone"] {
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
             text-align: center !important;
+            background-color: #FFFFFF !important;
+            border: 1.5px dashed #64748B !important;
+            border-radius: 6px !important;
+            padding: 1rem 0.75rem !important;
         }
         [data-testid="stFileUploaderDropzoneInstructions"] {
             display: flex !important;
@@ -151,15 +203,23 @@ def apply_minimal_styles():
             display: block !important;
         }
         [data-testid="stFileUploaderDropzoneInstructions"] span {
+            color: #111827 !important;
             font-size: 0.95rem !important;
+            font-weight: 500 !important;
         }
         [data-testid="stFileUploaderDropzoneInstructions"] small {
+            color: #475569 !important;
             font-size: 0.85rem !important;
         }
         [data-testid="stFileUploaderDropzone"] button {
-            margin: 0.5rem auto 0 auto !important;
+            margin: 0.6rem auto 0 auto !important;
             display: block !important;
-            font-size: 0.95rem !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
         }
         [data-testid="stExpander"] {
             border: 1px solid #D1D5DB;
@@ -649,7 +709,7 @@ def render_sidebar(sample_files):
         st.session_state["input_mode"] = "sample"
 
     with st.sidebar:
-        st.markdown("### Brain MRI Screening Tool")
+        st.markdown("### Scan Controls")
 
         uploaded_file = st.file_uploader(
             "Upload MRI Scan",
@@ -706,7 +766,7 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
         source_name = selected_sample_path.name
 
     if active_image is None:
-        st.info("Upload an MRI scan or load a sample scan from the sidebar to run screening.")
+        st.info("Use the Scan Controls panel on the left to upload an MRI or load a sample scan.")
         return
 
     resized_224 = np.asarray(
