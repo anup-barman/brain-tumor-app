@@ -3,6 +3,7 @@ import html
 from pathlib import Path
 import joblib
 import matplotlib
+from matplotlib.figure import Figure
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -764,13 +765,43 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
 
     # 4. Collapsed technical details
     with st.expander("Technical Details", expanded=False):
-        for label, value in report["technical_items"]:
-            st.markdown(f"- **{label}:** {value}")
-        prob_df = pd.DataFrame({
-            "Class": [cls for cls, _ in signals["class_probs"]],
-            "Probability (%)": [round(pct, 2) for _, pct in signals["class_probs"]],
-        }).set_index("Class")
-        st.bar_chart(prob_df)
+        tech_left, tech_right = st.columns([1.45, 1], vertical_alignment="center")
+        with tech_left:
+            for label, value in report["technical_items"]:
+                st.markdown(f"- **{label}:** {value}")
+        with tech_right:
+            classes = [cls for cls, _ in signals["class_probs"]]
+            values = [max(pct, 0.0) for _, pct in signals["class_probs"]]
+            colors = [
+                "#B91C1C" if "tumor" in cls.lower() else "#15803D"
+                for cls in classes
+            ]
+            fig = Figure(figsize=(3.6, 3.2), dpi=150)
+            fig.patch.set_facecolor("#FFFFFF")
+            ax = fig.add_subplot(111)
+            ax.set_facecolor("#FFFFFF")
+            wedges, _, autotexts = ax.pie(
+                values,
+                colors=colors,
+                startangle=90,
+                autopct=lambda pct: f"{pct:.1f}%" if pct >= 3.0 else "",
+                pctdistance=0.65,
+                wedgeprops={"edgecolor": "#FFFFFF", "linewidth": 2},
+                textprops={"color": "#FFFFFF", "fontsize": 9.5, "fontweight": "bold"},
+            )
+            ax.set_title("Class Probabilities", fontsize=11, fontweight="semibold", color="#111827", pad=8)
+            ax.legend(
+                wedges,
+                [f"{cls} ({pct:.2f}%)" for cls, pct in signals["class_probs"]],
+                loc="upper center",
+                bbox_to_anchor=(0.5, -0.02),
+                ncol=1,
+                frameon=False,
+                fontsize=9,
+            )
+            ax.axis("equal")
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
 
 
 def render_about_tab():
