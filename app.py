@@ -201,13 +201,22 @@ def apply_minimal_styles():
 
 @st.cache_resource
 def load_inference_assets():
-    """Load the MobileNetV2 model, compiled Grad-CAM runner, and label encoder once."""
+    """Load the MobileNetV2 model, multi-scale HiResCAM runner, and label encoder once."""
     model = tf.keras.models.load_model(MODEL_PATH)
     encoder = joblib.load(ENCODER_PATH)
     last_conv_name = find_last_conv_layer_name(model)
+    try:
+        mid_conv_name = model.get_layer("block_13_expand_relu").name
+    except Exception:
+        mid_conv_name = last_conv_name
+
     grad_model = tf.keras.models.Model(
         inputs=model.inputs,
-        outputs=[model.get_layer(last_conv_name).output, model.output],
+        outputs=[
+            model.get_layer(mid_conv_name).output,
+            model.get_layer(last_conv_name).output,
+            model.output,
+        ],
     )
 
     @tf.function(
@@ -217,16 +226,35 @@ def load_inference_assets():
     )
     def gradcam_step(img_tensor):
         with tf.GradientTape() as tape:
-            conv_outputs, predictions = grad_model([img_tensor], training=False)
+            mid_outputs, last_outputs, predictions = grad_model([img_tensor], training=False)
             pred_idx = tf.argmax(predictions[0])
             # Differentiate centered log-probabilities (pre-softmax logit proxy) to avoid softmax saturation
             log_probs = tf.math.log(tf.clip_by_value(predictions[0], 1e-12, 1.0))
             class_channel = tf.gather(log_probs, pred_idx) - tf.reduce_mean(log_probs)
 
-        grads = tape.gradient(class_channel, conv_outputs)
-        pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
-        heatmap = tf.squeeze(conv_outputs[0] @ pooled_grads[..., tf.newaxis])
-        heatmap = tf.maximum(heatmap, 0) / (tf.math.reduce_max(heatmap) + 1e-8)
+        mid_grads, last_grads = tape.gradient(class_channel, [mid_outputs, last_outputs])
+
+        # 14x14 HiResCAM preserves fine spatial selectivity before final downsampling
+        mid_map = tf.nn.relu(tf.reduce_sum(mid_grads[0] * mid_outputs[0], axis=-1))
+        mid_map = mid_map / (tf.math.reduce_max(mid_map) + 1e-8)
+
+        # 7x7 semantic Grad-CAM on out_relu upsampled to mid_map resolution
+        pooled_last = tf.reduce_mean(last_grads, axis=(0, 1, 2))
+        last_map = tf.maximum(
+            tf.squeeze(last_outputs[0] @ pooled_last[..., tf.newaxis], axis=-1),
+            0.0,
+        )
+        last_map = last_map / (tf.math.reduce_max(last_map) + 1e-8)
+        last_up = tf.image.resize(
+            last_map[tf.newaxis, ..., tf.newaxis],
+            tf.shape(mid_map),
+            method="bilinear",
+        )[0, :, :, 0]
+
+        # Gate 14x14 HiResCAM with semantic 7x7 focus and sharpen peak
+        fused = (0.25 * last_up + 0.75 * mid_map) * tf.sqrt(last_up + 1e-6)
+        fused = fused / (tf.math.reduce_max(fused) + 1e-8)
+        heatmap = tf.pow(fused, 1.5)
         return predictions[0], pred_idx, heatmap
 
     return gradcam_step, encoder
@@ -260,7 +288,7 @@ def analyze_mri_cached(image_hash, _img_rgb_224, _gradcam_step, class_names):
     jet_cmap = matplotlib.colormaps["jet"]
     jet_rgb = np.uint8(jet_cmap(hm_resized)[:, :, :3] * 255)
     signals = extract_mri_signals(_img_rgb_224, hm_resized, probs, pred_idx, class_names)
-    return jet_rgb, signals
+    return hm_resized, jet_rgb, signals
 
 
 def compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0):
@@ -716,12 +744,15 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
     image_hash = hashlib.sha256(resized_224.tobytes()).hexdigest()
 
     with st.spinner("Running screening and generating summary..."):
-        jet_rgb, signals = analyze_mri_cached(
+        hm_resized, jet_rgb, signals = analyze_mri_cached(
             image_hash, resized_224, gradcam_step, class_names
         )
 
+    # Mask out weak background activations (<0.25) so normal brain stays unwashed
+    focus_weight = np.clip((hm_resized - 0.25) / 0.55, 0.0, 1.0)[..., None]
+    pixel_alpha = alpha * focus_weight
     gradcam_overlay = np.uint8(
-        np.clip(resized_224 * (1.0 - alpha) + jet_rgb * alpha, 0, 255)
+        np.clip(resized_224 * (1.0 - pixel_alpha) + jet_rgb * pixel_alpha, 0, 255)
     )
     report = build_explanation_report(signals, source_name)
 
