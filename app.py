@@ -767,8 +767,10 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
     with st.expander("Technical Details", expanded=False):
         tech_left, tech_right = st.columns([1.45, 1], vertical_alignment="center")
         with tech_left:
-            for label, value in report["technical_items"]:
-                st.markdown(f"- **{label}:** {value}")
+            tech_bullets = "\n".join(
+                f"- **{label}:** {value}" for label, value in report["technical_items"]
+            )
+            st.markdown(tech_bullets)
         with tech_right:
             classes = [cls for cls, _ in signals["class_probs"]]
             values = [max(pct, 0.0) for _, pct in signals["class_probs"]]
