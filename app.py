@@ -251,10 +251,9 @@ def load_inference_assets():
             method="bilinear",
         )[0, :, :, 0]
 
-        # Gate 14x14 HiResCAM with semantic 7x7 focus and sharpen peak
-        fused = (0.25 * last_up + 0.75 * mid_map) * tf.sqrt(last_up + 1e-6)
-        fused = fused / (tf.math.reduce_max(fused) + 1e-8)
-        heatmap = tf.pow(fused, 1.5)
+        # Blend 7x7 semantic region with 14x14 HiResCAM detail for a smooth, coherent focus area
+        fused = 0.55 * last_up + 0.45 * (mid_map * tf.sqrt(last_up + 1e-6))
+        heatmap = fused / (tf.math.reduce_max(fused) + 1e-8)
         return predictions[0], pred_idx, heatmap
 
     return gradcam_step, encoder
@@ -748,8 +747,8 @@ def render_screening_tab(gradcam_step, class_names, uploaded_file, selected_samp
             image_hash, resized_224, gradcam_step, class_names
         )
 
-    # Mask out weak background activations (<0.25) so normal brain stays unwashed
-    focus_weight = np.clip((hm_resized - 0.25) / 0.55, 0.0, 1.0)[..., None]
+    # Mask out weak background activations (<0.15) while keeping a smooth regional highlight
+    focus_weight = np.clip((hm_resized - 0.15) / 0.50, 0.0, 1.0)[..., None]
     pixel_alpha = alpha * focus_weight
     gradcam_overlay = np.uint8(
         np.clip(resized_224 * (1.0 - pixel_alpha) + jet_rgb * pixel_alpha, 0, 255)
