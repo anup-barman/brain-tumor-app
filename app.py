@@ -170,7 +170,9 @@ def load_inference_assets():
         with tf.GradientTape() as tape:
             conv_outputs, predictions = grad_model([img_tensor], training=False)
             pred_idx = tf.argmax(predictions[0])
-            class_channel = tf.gather(predictions[0], pred_idx)
+            # Differentiate centered log-probabilities (pre-softmax logit proxy) to avoid softmax saturation
+            log_probs = tf.math.log(tf.clip_by_value(predictions[0], 1e-12, 1.0))
+            class_channel = tf.gather(log_probs, pred_idx) - tf.reduce_mean(log_probs)
 
         grads = tape.gradient(class_channel, conv_outputs)
         pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
@@ -281,14 +283,40 @@ def compute_canny_edges(gray_u8, low_thresh=100.0, high_thresh=200.0):
     return edges
 
 
-def classify_quadrant(heatmap_224):
-    """Map peak Grad-CAM activation coordinates to a readable anatomical quadrant."""
-    h, w = heatmap_224.shape
-    peak_row, peak_col = np.unravel_index(np.argmax(heatmap_224), heatmap_224.shape)
-    y_norm = peak_row / max(h - 1, 1)
-    x_norm = peak_col / max(w - 1, 1)
+def _detect_brain_bbox(gray_u8):
+    """Find the foreground brain bounding box (r0, r1, c0, c1), ignoring frames/labels."""
+    h, w = gray_u8.shape
+    margin = 4
+    inner = gray_u8[margin : h - margin, margin : w - margin]
+    fg = inner > 25
+    rows = np.flatnonzero(np.mean(fg, axis=1) >= 0.12)
+    cols = np.flatnonzero(np.mean(fg, axis=0) >= 0.12)
+    if len(rows) < 20 or len(cols) < 20:
+        return 0, h - 1, 0, w - 1
+    return int(rows[0] + margin), int(rows[-1] + margin), int(cols[0] + margin), int(cols[-1] + margin)
 
-    if 0.35 <= x_norm <= 0.65 and 0.35 <= y_norm <= 0.65:
+
+def classify_quadrant(heatmap_224, gray_u8=None):
+    """Map attention-weighted hotspot centroid inside the brain box to an anatomical quadrant."""
+    h, w = heatmap_224.shape
+    weights = np.where(heatmap_224 >= 0.6, heatmap_224, 0.0)
+    if float(np.sum(weights)) <= 1e-8:
+        weights = np.where(heatmap_224 >= 0.4, heatmap_224, 0.0)
+
+    total_w = float(np.sum(weights))
+    if total_w > 1e-8:
+        rr, cc = np.indices((h, w))
+        cy = float(np.sum(rr * weights) / total_w)
+        cx = float(np.sum(cc * weights) / total_w)
+    else:
+        peak_row, peak_col = np.unravel_index(np.argmax(heatmap_224), heatmap_224.shape)
+        cy, cx = float(peak_row), float(peak_col)
+
+    r0, r1, c0, c1 = _detect_brain_bbox(gray_u8) if gray_u8 is not None else (0, h - 1, 0, w - 1)
+    y_norm = float(np.clip((cy - r0) / max(r1 - r0, 1), 0.0, 1.0))
+    x_norm = float(np.clip((cx - c0) / max(c1 - c0, 1), 0.0, 1.0))
+
+    if 0.42 <= x_norm <= 0.58 and 0.42 <= y_norm <= 0.58:
         return "central"
     vertical = "upper" if y_norm < 0.5 else "lower"
     horizontal = "left" if x_norm < 0.5 else "right"
@@ -301,7 +329,7 @@ def extract_mri_signals(img_rgb_224, heatmap_224, probs, pred_idx, class_names):
     gray_norm = gray_u8.astype(np.float32) / 255.0
 
     # 1. Grad-CAM Region Analysis
-    quadrant = classify_quadrant(heatmap_224)
+    quadrant = classify_quadrant(heatmap_224, gray_u8=gray_u8)
     hotspot_mask = heatmap_224 >= 0.6
     high_attn_pct = float(np.mean(hotspot_mask) * 100.0)
     if high_attn_pct < 15.0:
