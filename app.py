@@ -29,8 +29,6 @@ SAMPLE_DESCRIPTIONS = {
     "sample_5_healthy.png": "Sample 5 — Healthy",
 }
 
-SAMPLE_PLACEHOLDER = "Select a sample scan..."
-
 st.set_page_config(
     page_title="Brain MRI Screening Tool",
     layout="wide",
@@ -68,7 +66,8 @@ def apply_minimal_styles():
         .stMarkdown p:not(.status-line), .stMarkdown li {
             color: #4B5563;
         }
-        .stDownloadButton button {
+        .stDownloadButton button,
+        [data-testid="stBaseButton-primary"] {
             background-color: #1E3A5F !important;
             color: #FFFFFF !important;
             border: 1px solid #1E3A5F !important;
@@ -78,13 +77,23 @@ def apply_minimal_styles():
         }
         .stDownloadButton button p,
         .stDownloadButton button span,
-        .stDownloadButton button div {
+        .stDownloadButton button div,
+        [data-testid="stBaseButton-primary"] p,
+        [data-testid="stBaseButton-primary"] span,
+        [data-testid="stBaseButton-primary"] div {
             color: #FFFFFF !important;
         }
-        .stDownloadButton button:hover {
+        .stDownloadButton button:hover,
+        [data-testid="stBaseButton-primary"]:hover {
             background-color: #162C49 !important;
             border-color: #162C49 !important;
             color: #FFFFFF !important;
+        }
+        [data-testid="stBaseButton-secondary"] {
+            border-radius: 4px !important;
+            border: 1px solid #D1D5DB !important;
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
         }
         [data-testid="stExpander"] {
             border: 1px solid #D1D5DB;
@@ -497,6 +506,9 @@ def build_explanation_report(signals, source_name):
 
 def render_sidebar(sample_files):
     """Render strictly functional input controls and team member list."""
+    if "selected_sample_name" not in st.session_state:
+        st.session_state["selected_sample_name"] = None
+
     with st.sidebar:
         st.markdown("### Brain MRI Screening Tool")
         st.caption("CSE431 — Group 08")
@@ -506,16 +518,21 @@ def render_sidebar(sample_files):
             type=["jpg", "jpeg", "png", "tif", "tiff"],
         )
 
-        sample_map = {
-            SAMPLE_DESCRIPTIONS.get(p.name, p.name): p
-            for p in sample_files
-        }
-        sample_options = [SAMPLE_PLACEHOLDER] + list(sample_map.keys())
-        selected_sample_label = st.selectbox(
-            "Or load a sample scan",
-            options=sample_options,
-            index=0,
-        )
+        st.caption("Or load a sample scan")
+        for p in sample_files:
+            label = SAMPLE_DESCRIPTIONS.get(p.name, p.name)
+            is_active = (
+                st.session_state["selected_sample_name"] == p.name
+                and uploaded_file is None
+            )
+            if st.button(
+                label,
+                key=f"sample_btn_{p.name}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state["selected_sample_name"] = p.name
+                st.rerun()
 
         alpha = st.slider(
             "Highlight opacity",
@@ -530,7 +547,8 @@ def render_sidebar(sample_files):
         for name, sid, _ in TEAM_MEMBERS:
             st.caption(f"{name} — {sid}")
 
-    selected_sample_path = sample_map.get(selected_sample_label)
+    sample_map = {p.name: p for p in sample_files}
+    selected_sample_path = sample_map.get(st.session_state["selected_sample_name"])
     return uploaded_file, selected_sample_path, alpha
 
 
