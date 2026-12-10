@@ -102,9 +102,26 @@ def apply_minimal_styles():
             text-align: center !important;
         }
         [data-testid="stFileUploaderDropzoneInstructions"] {
+            display: flex !important;
+            flex-direction: column !important;
             align-items: center !important;
+            justify-content: center !important;
             text-align: center !important;
             margin-right: 0 !important;
+            width: 100% !important;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] > div {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            text-align: center !important;
+            width: 100% !important;
+        }
+        [data-testid="stFileUploaderDropzoneInstructions"] span,
+        [data-testid="stFileUploaderDropzoneInstructions"] small {
+            text-align: center !important;
+            width: 100% !important;
+            display: block !important;
         }
         [data-testid="stFileUploaderDropzone"] button {
             margin: 0.5rem auto 0 auto !important;
