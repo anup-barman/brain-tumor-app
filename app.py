@@ -100,34 +100,49 @@ def apply_minimal_styles(dark_mode=False):
         [data-testid="stSidebar"] > div {{
             background-color: {p['bg_sidebar']} !important;
             border-right: 1px solid {p['border']};
+            color: {p['text_body']} !important;
         }}
-        h1 {{
+        h1, h1 * {{
             color: {p['text_primary']} !important;
             font-size: 2.15rem !important;
         }}
-        h2 {{
+        h2, h2 * {{
             color: {p['text_primary']} !important;
             font-size: 1.55rem !important;
         }}
-        h3 {{
+        h3, h3 * {{
             color: {p['text_primary']} !important;
             font-size: 1.3rem !important;
         }}
-        .stMarkdown p:not(.status-line),
-        .stMarkdown li {{
+        [data-testid="stMarkdownContainer"],
+        [data-testid="stMarkdownContainer"] p:not(.status-line),
+        [data-testid="stMarkdownContainer"] li,
+        [data-testid="stMarkdownContainer"] span:not(.status-line) {{
             color: {p['text_body']} !important;
             font-size: 1.08rem !important;
             line-height: 1.65 !important;
         }}
-        .stMarkdown strong {{
+        [data-testid="stMarkdownContainer"] strong,
+        [data-testid="stMarkdownContainer"] b {{
             color: {p['text_primary']} !important;
         }}
-        [data-testid="stCaptionContainer"] p {{
+        [data-testid="stMarkdownContainer"] code {{
+            background-color: {p['bg_surface']} !important;
+            color: {p['text_primary']} !important;
+            border: 1px solid {p['border']} !important;
+            padding: 0.1rem 0.35rem !important;
+            border-radius: 4px !important;
+        }}
+        [data-testid="stCaptionContainer"],
+        [data-testid="stCaptionContainer"] p,
+        [data-testid="stCaptionContainer"] span {{
             color: {p['text_muted']} !important;
             font-size: 0.95rem !important;
             line-height: 1.5 !important;
         }}
+        [data-testid="stWidgetLabel"],
         [data-testid="stWidgetLabel"] p,
+        [data-testid="stWidgetLabel"] span,
         [data-testid="stCheckbox"] label p {{
             color: {p['text_primary']} !important;
             font-size: 1rem !important;
@@ -147,42 +162,25 @@ def apply_minimal_styles(dark_mode=False):
         [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{
             border-bottom-color: {p['tab_active']} !important;
         }}
-        .stDownloadButton button,
-        [data-testid="stBaseButton-primary"] {{
-            background-color: {p['accent']} !important;
-            color: #FFFFFF !important;
-            border: 1px solid {p['accent']} !important;
-            border-radius: 4px !important;
-            font-weight: 500 !important;
-            white-space: nowrap !important;
-        }}
-        .stDownloadButton button p,
-        .stDownloadButton button span,
-        .stDownloadButton button div,
-        [data-testid="stBaseButton-primary"] p,
-        [data-testid="stBaseButton-primary"] span,
-        [data-testid="stBaseButton-primary"] div {{
-            color: #FFFFFF !important;
-            font-size: 1rem !important;
-        }}
-        .stDownloadButton button:hover,
-        [data-testid="stBaseButton-primary"]:hover {{
-            background-color: {p['accent_hover']} !important;
-            border-color: {p['accent_hover']} !important;
-            color: #FFFFFF !important;
-        }}
         [data-testid="stBaseButton-secondary"] {{
             border-radius: 4px !important;
             border: 1px solid {p['border']} !important;
             background-color: {p['bg_surface']} !important;
             color: {p['text_primary']} !important;
         }}
-        [data-testid="stBaseButton-secondary"] p {{
+        [data-testid="stBaseButton-secondary"] p,
+        [data-testid="stBaseButton-secondary"] span {{
             color: {p['text_primary']} !important;
             font-size: 1rem !important;
         }}
         [data-testid="stBaseButton-secondary"]:hover {{
             background-color: {p['bg_hover']} !important;
+        }}
+        [data-testid="stFileUploader"],
+        [data-testid="stFileUploader"] section,
+        [data-testid="stFileUploaderFile"],
+        [data-testid="stFileUploaderFile"] * {{
+            color: {p['text_body']} !important;
         }}
         [data-testid="stFileUploaderDropzone"] {{
             display: flex !important;
@@ -231,20 +229,23 @@ def apply_minimal_styles(dark_mode=False):
             border: 1px solid {p['border']} !important;
             font-size: 0.95rem !important;
         }}
-        [data-testid="stFileUploaderFile"],
-        [data-testid="stFileUploaderFile"] small,
-        [data-testid="stFileUploaderFileName"] {{
-            color: {p['text_body']} !important;
+        [data-testid="stFileUploaderDropzone"] button * {{
+            color: {p['text_primary']} !important;
         }}
         [data-testid="stExpander"] {{
             background-color: {p['bg_surface']} !important;
             border: 1px solid {p['border']} !important;
             border-radius: 4px !important;
         }}
-        [data-testid="stExpander"] summary p {{
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary * {{
             color: {p['text_primary']} !important;
             font-size: 1.05rem !important;
             font-weight: 500 !important;
+        }}
+        [data-testid="stExpanderDetails"] p,
+        [data-testid="stExpanderDetails"] li {{
+            color: {p['text_body']} !important;
         }}
         [data-testid="stFileUploader"] svg,
         [data-testid="stExpander"] svg,
@@ -252,11 +253,14 @@ def apply_minimal_styles(dark_mode=False):
             color: {p['text_body']} !important;
             fill: {p['text_body']} !important;
         }}
+        [data-testid="stSliderTickBarMin"],
+        [data-testid="stSliderTickBarMax"],
+        [data-testid="stSliderThumbValue"],
         [data-testid="stTickBarMin"],
         [data-testid="stTickBarMax"],
         [data-testid="stThumbValue"] {{
             color: {p['text_body']} !important;
-            font-size: 0.9rem !important;
+            font-size: 0.92rem !important;
         }}
         .prob-bar-row {{
             margin-top: 0.65rem;
@@ -280,11 +284,11 @@ def apply_minimal_styles(dark_mode=False):
             height: 100%;
             background-color: {p['accent']};
         }}
+        [data-testid="stTable"],
         [data-testid="stTable"] table,
-        [data-testid="stTable"] th,
         [data-testid="stTable"] td,
+        [data-testid="stTable"] td *,
         .stMarkdown table,
-        .stMarkdown th,
         .stMarkdown td {{
             background-color: {p['bg_surface']} !important;
             color: {p['text_body']} !important;
@@ -292,36 +296,66 @@ def apply_minimal_styles(dark_mode=False):
             font-size: 1rem !important;
         }}
         [data-testid="stTable"] th,
+        [data-testid="stTable"] th *,
         .stMarkdown th {{
+            background-color: {p['bg_surface']} !important;
             color: {p['text_primary']} !important;
+            border-color: {p['border']} !important;
             font-weight: 600 !important;
+            font-size: 1rem !important;
         }}
-        [data-testid="stAlert"] {{
+        [data-testid="stAlert"],
+        [data-testid="stAlertContainer"],
+        div[role="alert"] {{
             background-color: {p['bg_surface']} !important;
             border: 1px solid {p['border']} !important;
             color: {p['text_body']} !important;
         }}
-        [data-testid="stAlert"] p {{
+        [data-testid="stAlert"] *,
+        [data-testid="stAlertContainer"] *,
+        div[role="alert"] * {{
             color: {p['text_body']} !important;
             font-size: 1.05rem !important;
         }}
-        [data-testid="stImageCaption"] p {{
+        [data-testid="stSpinner"] *,
+        [data-testid="stImageCaption"],
+        [data-testid="stImageCaption"] * {{
             color: {p['text_muted']} !important;
             font-size: 0.98rem !important;
         }}
         hr {{
             border-color: {p['border']} !important;
         }}
-        .status-line {{
+        .stDownloadButton button,
+        [data-testid="stBaseButton-primary"] {{
+            background-color: {p['accent']} !important;
+            color: #FFFFFF !important;
+            border: 1px solid {p['accent']} !important;
+            border-radius: 4px !important;
+            font-weight: 500 !important;
+            white-space: nowrap !important;
+        }}
+        .stDownloadButton button *,
+        [data-testid="stBaseButton-primary"] * {{
+            color: #FFFFFF !important;
+            font-size: 1rem !important;
+        }}
+        .stDownloadButton button:hover,
+        [data-testid="stBaseButton-primary"]:hover {{
+            background-color: {p['accent_hover']} !important;
+            border-color: {p['accent_hover']} !important;
+            color: #FFFFFF !important;
+        }}
+        p.status-line {{
             font-size: 1.4rem !important;
             font-weight: 600;
             margin: 0;
             line-height: 1.4;
         }}
-        .status-tumor {{
+        p.status-line.status-tumor {{
             color: {p['tumor']} !important;
         }}
-        .status-normal {{
+        p.status-line.status-normal {{
             color: {p['normal']} !important;
         }}
         </style>
