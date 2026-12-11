@@ -2,8 +2,6 @@
 
 A web app for screening brain MRI scans for possible tumors, highlighting the area the model focused on, and generating a plain-English summary report.
 
-**Live App:** [brain-tumor-detection-group08.streamlit.app](https://brain-tumor-detection-group08.streamlit.app/)
-
 > **Note:** This is an academic machine learning prototype, not a certified medical device. All results should be reviewed by a qualified radiologist or physician.
 
 ---
